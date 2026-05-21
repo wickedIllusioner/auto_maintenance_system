@@ -5,6 +5,8 @@ import {
   IsEnum,
   IsNotEmpty,
   IsString,
+  Length,
+  Matches,
   MinLength,
 } from 'class-validator';
 

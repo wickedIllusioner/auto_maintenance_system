@@ -12,6 +12,10 @@ model User {
   passwordHash String   @map("password_hash")
   fullName     String   @map("full_name")
   role         Role     @default(OPERATOR)
+
+  isActive Boolean @default(false) @map("is_active")
+
+  hashedRefreshToken String? @map("hashed_refresh_token")
   createdAt    DateTime @default(now()) @map("created_at")
   lastModified DateTime @default(now()) @updatedAt @map("last_modified")
 
