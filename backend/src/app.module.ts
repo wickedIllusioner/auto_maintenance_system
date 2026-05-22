@@ -11,6 +11,8 @@ import { VehiclesModule } from './vehicles/vehicles.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { TasksModule } from './tasks/tasks.module';
+import { AuditModule } from './audit/audit.module';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
   imports: [
@@ -32,6 +34,8 @@ import { TasksModule } from './tasks/tasks.module';
     VehiclesModule,
     MaintenanceModule,
     TasksModule,
+    AuditModule,
+    ReportsModule,
   ],
   controllers: [AppController],
   providers: [

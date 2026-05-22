@@ -125,7 +125,7 @@ model TaskLog {
   changedBy   User?           @relation(fields: [changedById], references: [id])
   task        MaintenanceTask @relation(fields: [taskId], references: [id])
 
-  @@map("Task_Log")
+  @@map("task_log")
 }
 
 enum Role {

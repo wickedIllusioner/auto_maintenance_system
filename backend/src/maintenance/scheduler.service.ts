@@ -9,7 +9,7 @@ export class SchedulerService {
 
   constructor(private readonly prismaService: PrismaService) {}
 
-  @Cron(CronExpression.EVERY_10_MINUTES)
+  @Cron(CronExpression.EVERY_MINUTE)
   async handleOverdueTasks() {
     this.logger.log('Запуск проверки просроченных задач ТО...');
 
@@ -43,6 +43,12 @@ export class SchedulerService {
       }
     }
 
-    this.logger.log(`Проверка завершена. Просрочено задач: ${overdueCount}`);
+    const totalOverdue = await this.prismaService.maintenanceTask.count({
+      where: { status: TaskStatus.OVERDUE },
+    });
+
+    this.logger.log(
+      `Проверка завершена. Новых просроченных задач: ${overdueCount}. Всего просроченных: ${totalOverdue}`,
+    );
   }
 }
