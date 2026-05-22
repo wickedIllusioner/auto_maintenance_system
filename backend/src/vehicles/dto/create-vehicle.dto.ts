@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsInt,
@@ -12,16 +13,22 @@ import {
 } from 'class-validator';
 
 export class CreateVehicleDto {
+  @ApiProperty({ example: 'Toyota', description: 'Марка автомобиля' })
   @Length(2, 50, { message: 'Длина марки должна быть от 2 до 50 символов' })
   @IsString({ message: 'Марка автомобиля должна быть строкой' })
   @IsNotEmpty({ message: 'Введите марку автомобиля' })
   brand: string;
 
+  @ApiProperty({ example: 'Camry V70', description: 'Модель автомобиля' })
   @Length(1, 50, { message: 'Длина модели должна быть от 1 до 50 символов' })
   @IsString({ message: 'Модель автомобиля должна быть строкой' })
   @IsNotEmpty({ message: 'Введите модель автомобиля' })
   model: string;
 
+  @ApiProperty({
+    example: 'А123АА77',
+    description: 'Государственный регистрационный знак',
+  })
   @Transform(({ value }) =>
     typeof value === 'string' ? value.toUpperCase().trim() : value,
   )
@@ -34,6 +41,10 @@ export class CreateVehicleDto {
   @IsNotEmpty({ message: 'Введите гос.номер автомобиля' })
   licensePlate: string;
 
+  @ApiProperty({
+    example: 'JT123456789012345',
+    description: '17-значный VIN номер',
+  })
   @Transform(({ value }) =>
     typeof value === 'string' ? value.toUpperCase().trim() : value,
   )
@@ -48,6 +59,7 @@ export class CreateVehicleDto {
   @IsString({ message: 'VIN должен быть строкой' })
   vin: string;
 
+  @ApiPropertyOptional({ example: 2022, description: 'Год выпуска' })
   @IsOptional()
   @Min(1900, { message: 'Год выпуска не может быть раньше 1900' })
   @Max(new Date().getFullYear(), {
@@ -56,11 +68,16 @@ export class CreateVehicleDto {
   @IsInt({ message: 'Год должен быть целым числом' })
   year?: number;
 
+  @ApiPropertyOptional({ example: 15000, description: 'Текущий пробег (км)' })
   @IsInt()
   @Min(0)
   @IsOptional()
   currentMileage?: number;
 
+  @ApiProperty({
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'UUID водителя (владельца)',
+  })
   @IsUUID(4, { message: 'Некорректный ID владельца' })
   ownerId: string;
 }

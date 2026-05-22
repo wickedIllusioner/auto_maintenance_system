@@ -6,7 +6,15 @@ import { CreatePlanDto } from './dto/create-plan.dto';
 import { CurrentUser } from 'src/core/decorators/current-user.decorator';
 import { JwtAuthGuard } from 'src/core/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/core/guards/roles.guard';
+import {
+  ApiCookieAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 
+@ApiTags('Регламенты ТО (Maintenance Plans)')
+@ApiCookieAuth('accessToken')
 @Controller('maintenance')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class MaintenanceController {
@@ -14,12 +22,21 @@ export class MaintenanceController {
 
   @Post()
   @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({
+    summary: 'Создать регламент ТО',
+    description: 'Доступно Администратору и Менеджеру.',
+  })
+  @ApiResponse({ status: 201, description: 'Регламент успешно создан.' })
   create(@Body() dto: CreatePlanDto, @CurrentUser() user: { id: string }) {
     return this.maintenanceService.create(dto, user.id);
   }
 
   @Get()
   @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({
+    summary: 'Список регламентов',
+    description: 'Получение всех шаблонов ТО.',
+  })
   findAll() {
     return this.maintenanceService.findAll();
   }

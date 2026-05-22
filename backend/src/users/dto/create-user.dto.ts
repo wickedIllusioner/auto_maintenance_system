@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
@@ -11,9 +12,17 @@ import {
 } from 'class-validator';
 
 export class CreateUserDto {
+  @ApiProperty({
+    example: 'driver@test.com',
+    description: 'Email пользователя',
+  })
   @IsEmail({}, { message: 'Некорректный email' })
   email: string;
 
+  @ApiProperty({
+    example: 'StrongPass123!',
+    description: 'Пароль (минимум 8 символов, заглавные, строчные, цифры)',
+  })
   @IsString()
   @MinLength(8, { message: 'Минимальная длина пароля — 8 символов' })
   @Matches(/((?=.*\d)|(?=.*\W+))(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$/, {
@@ -21,6 +30,10 @@ export class CreateUserDto {
   })
   password: string;
 
+  @ApiProperty({
+    example: 'Иванов Иван Иванович',
+    description: 'ФИО пользователя',
+  })
   @Transform(({ value }) => {
     if (typeof value !== 'string') return value;
     const cleaned = value.trim().replace(/\s+/g, ' ');
@@ -39,6 +52,11 @@ export class CreateUserDto {
   @IsNotEmpty({ message: 'Введите ФИО' })
   fullName: string;
 
+  @ApiProperty({
+    enum: Role,
+    example: Role.OPERATOR,
+    description: 'Роль сотрудника в системе',
+  })
   @IsEnum(Role, { message: 'Недопустимая роль' })
   role: Role;
 }
