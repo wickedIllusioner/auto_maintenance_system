@@ -9,11 +9,13 @@ const adapter = new PrismaPg(pool as any);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  const passwordHash = await bcrypt.hash('admin12345', 10);
+  const passwordHash = await bcrypt.hash('Admin12345', 10);
 
   const admin = await prisma.user.upsert({
     where: { email: 'admin@auto-fleet.com' },
-    update: {},
+    update: {
+      passwordHash: passwordHash,
+    },
     create: {
       email: 'admin@auto-fleet.com',
       fullName: 'Главный Администратор',

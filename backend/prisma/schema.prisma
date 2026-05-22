@@ -32,8 +32,8 @@ model Vehicle {
   licensePlate   String   @unique @map("license_plate")
   brand          String
   model          String
-  year           Int
-  vin            String?  @unique
+  year           Int?
+  vin            String  @unique
   currentMileage Int      @default(0) @map("current_mileage")
   isActive       Boolean  @default(true) @map("is_active")
   createdAt      DateTime @default(now()) @map("created_at")

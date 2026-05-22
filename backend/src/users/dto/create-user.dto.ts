@@ -15,7 +15,10 @@ export class CreateUserDto {
   email: string;
 
   @IsString()
-  @MinLength(6, { message: 'Пароль минимум 6 символов' })
+  @MinLength(8, { message: 'Минимальная длина пароля — 8 символов' })
+  @Matches(/((?=.*\d)|(?=.*\W+))(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$/, {
+    message: 'Пароль должен содержать заглавные, строчные буквы и цифры',
+  })
   password: string;
 
   @Transform(({ value }) => {

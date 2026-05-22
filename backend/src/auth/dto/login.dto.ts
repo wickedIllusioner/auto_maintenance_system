@@ -1,4 +1,10 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  Matches,
+  MinLength,
+} from 'class-validator';
 
 export class LoginDto {
   @IsEmail({}, { message: 'Некорректный формат email' })
@@ -6,7 +12,9 @@ export class LoginDto {
   email: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'Пароль не может быть пустым' })
-  @MinLength(6, { message: 'Минимальная длина пароля - 6 символов' })
+  @MinLength(8, { message: 'Минимальная длина пароля — 8 символов' })
+  @Matches(/((?=.*\d)|(?=.*\W+))(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$/, {
+    message: 'Пароль должен содержать заглавные, строчные буквы и цифры',
+  })
   password: string;
 }

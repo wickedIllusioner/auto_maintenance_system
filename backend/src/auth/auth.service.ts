@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -8,6 +9,8 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { LoginDto } from './dto/login.dto';
 import { ConfigService } from '@nestjs/config';
+import { RegisterDto } from './dto/register.dto';
+import { Role } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -41,6 +44,34 @@ export class AuthService {
     });
   }
 
+  // Открытая регистрация водителей
+  async register(dto: RegisterDto) {
+    const existingUser = await this.prismaService.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (existingUser) {
+      throw new ConflictException('Email уже занят другим пользователем');
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(dto.password, salt);
+
+    const user = await this.prismaService.user.create({
+      data: {
+        email: dto.email,
+        passwordHash,
+        fullName: dto.fullName,
+        role: Role.DRIVER,
+        isActive: false,
+      },
+    });
+
+    return {
+      message: 'Регистрация успешна. Ожидайте подтверждения администратора',
+    };
+  }
+
   // Основной логин
   async login(loginDto: LoginDto) {
     // Поиск пользователя по email
@@ -54,6 +85,12 @@ export class AuthService {
       !(await bcrypt.compare(loginDto.password, user.passwordHash))
     ) {
       throw new UnauthorizedException('Неверный email или пароль');
+    }
+
+    if (!user.isActive) {
+      throw new ForbiddenException(
+        'Ваш аккаунт ожидает подтверждения или был заблокирован',
+      );
     }
 
     const tokens = await this.getTokens(user.id, user.email, user.role);
@@ -84,8 +121,8 @@ export class AuthService {
       where: { id: userId },
     });
 
-    if (!user || !user.hashedRefreshToken) {
-      throw new ForbiddenException('Доступ запрещен');
+    if (!user || !user.hashedRefreshToken || !user.isActive) {
+      throw new ForbiddenException('Доступ запрещен или аккаунт деактивирован');
     }
 
     const refreshTokenMatches = await bcrypt.compare(

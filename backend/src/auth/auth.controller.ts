@@ -6,6 +6,7 @@ import { CurrentUser } from 'src/core/decorators/current-user.decorator';
 import type { Response } from 'express';
 import { JwtRefreshGuard } from 'src/core/guards/jwt-refresh.guard';
 import { Throttle } from '@nestjs/throttler';
+import { RegisterDto } from './dto/register.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -26,6 +27,11 @@ export class AuthController {
       ...cookieOptions,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
+  }
+
+  @Post('register')
+  register(@Body() registerDto: RegisterDto) {
+    return this.authService.register(registerDto);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60000 } })
