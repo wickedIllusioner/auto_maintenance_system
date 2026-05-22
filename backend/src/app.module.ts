@@ -10,6 +10,7 @@ import { ConfigModule } from '@nestjs/config';
 import { VehiclesModule } from './vehicles/vehicles.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { MaintenanceModule } from './maintenance/maintenance.module';
+import { TasksModule } from './tasks/tasks.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module';
     UsersModule,
     VehiclesModule,
     MaintenanceModule,
+    TasksModule,
   ],
   controllers: [AppController],
   providers: [
