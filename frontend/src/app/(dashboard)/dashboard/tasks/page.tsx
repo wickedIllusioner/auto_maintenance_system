@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Wrench, Loader2 } from 'lucide-react';
+import { Wrench, Loader2, PlayCircle, CheckCircle2 } from 'lucide-react';
 
 import { TaskService } from '@/services/task.service';
 import { IMaintenanceTask, TaskStatus } from '@/types/task.interface';
 import { useAuthStore } from '@/hooks/auth/useAuthStore';
 
+import { CompleteTaskDialog } from '@/components/tasks/CompleteTaskDialog'; // <-- Импорт окна
+
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -36,6 +39,9 @@ export default function TasksPage() {
   
   const [tasks, setTasks] = useState<IMaintenanceTask[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  
+  // Состояние: ID задачи, которую мы собираемся завершить
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
 
   const fetchTasks = async () => {
     try {
@@ -52,6 +58,17 @@ export default function TasksPage() {
   useEffect(() => {
     fetchTasks();
   }, []);
+
+  // --- ЛОГИКА: Взять в работу ---
+  const handleTakeTask = async (id: string) => {
+    try {
+      await TaskService.updateStatus(id, 'IN_PROGRESS');
+      toast.success('Задача взята в работу');
+      fetchTasks(); // Обновляем список
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Ошибка');
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -93,7 +110,8 @@ export default function TasksPage() {
                     {task.plan.name}
                     {task.workOrder && (
                       <div className="text-xs font-mono text-slate-500 mt-1">
-                        Заказ-наряд: {task.workOrder.number}
+                        Заказ-наряд: {task.workOrder.number} <br/>
+                        Стоимость: {task.workOrder.totalCost.toLocaleString()} ₽
                       </div>
                     )}
                   </TableCell>
@@ -112,8 +130,31 @@ export default function TasksPage() {
                   </TableCell>
 
                   <TableCell className="text-right">
-                    {/* кнопки действий в следующем шаге */}
-                    <span className="text-xs text-slate-400">Нет доступных действий</span>
+                    {/* КНОПКИ ДЕЙСТВИЙ (Только для ОПЕРАТОРА и АДМИНА) */}
+                    {user && ['OPERATOR', 'ADMIN'].includes(user.role) ? (
+                      <div className="flex justify-end gap-2">
+                        {/* Если задача ожидает или просрочена -> Взять в работу */}
+                        {(task.status === 'PENDING' || task.status === 'OVERDUE') && (
+                          <Button size="sm" variant="outline" onClick={() => handleTakeTask(task.id)}>
+                            <PlayCircle className="mr-2 h-4 w-4 text-blue-600" /> В работу
+                          </Button>
+                        )}
+                        
+                        {/* Если задача в работе -> Завершить */}
+                        {task.status === 'IN_PROGRESS' && (
+                          <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => setCompletingTaskId(task.id)}>
+                            <CheckCircle2 className="mr-2 h-4 w-4" /> Завершить
+                          </Button>
+                        )}
+
+                        {/* Если задача завершена */}
+                        {(task.status === 'COMPLETED' || task.status === 'CANCELLED') && (
+                          <span className="text-xs text-slate-400">Нет доступных действий</span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">Только для механика</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -122,7 +163,12 @@ export default function TasksPage() {
         )}
       </div>
 
-      {/* CompleteTaskDialog */}
+      {/* Окно завершения задачи */}
+      <CompleteTaskDialog 
+        taskId={completingTaskId} 
+        onClose={() => setCompletingTaskId(null)} 
+        onSuccess={fetchTasks} 
+      />
     </div>
   );
 }
