@@ -14,7 +14,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   isLoading: true, // Изначально грузимся, пока не проверим куки
 
-  setUser: (user) => set({ user }),
+  setUser: (user) => set({ user, isLoading: false }),
 
   // Вызывается при первой загрузке приложения
   checkAuth: async () => {

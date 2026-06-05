@@ -11,7 +11,7 @@ class AuthService {
       "/auth/login",
       data,
     );
-    return response;
+    return response.data;
   }
 
   async register(data: IRegisterData) {

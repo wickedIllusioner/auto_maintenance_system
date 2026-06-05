@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
-import { Geist, Roboto } from "next/font/google";
+import { Roboto } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+import { Providers } from "./providers";
 
 const roboto = Roboto({
   variable: "--font-roboto",
-  subsets: ["latin"]
-})
+  subsets: ["latin"],
+});
 
 export const metadata: Metadata = {
   title: "Система обслуживания транспорта",
@@ -25,7 +21,7 @@ export default function RootLayout({
   return (
     <html lang="ru" className={roboto.className}>
       <body>
-        {children}
+        <Providers>{children}</Providers>
         <Toaster position="top-center" richColors />
       </body>
     </html>
