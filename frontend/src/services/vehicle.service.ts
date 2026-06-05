@@ -26,4 +26,9 @@ export const VehicleService = {
     const response = await axiosAuth.delete<{ message: string }>(`/vehicles/${id}`);
     return response.data;
   },
+
+  async updateMileage(id: string, mileage: number) {
+    const response = await axiosAuth.put<IVehicle>(`/vehicles/${id}/mileage`, { mileage });
+    return response.data;
+  },
 };
