@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards, Query } from '@nestjs/common';
 import { MaintenanceService } from './maintenance.service';
 import { Roles } from 'src/core/decorators/roles.decorator';
 import { Role } from '@prisma/client';
@@ -32,12 +32,17 @@ export class MaintenanceController {
   }
 
   @Get()
-  @Roles(Role.ADMIN, Role.MANAGER)
-  @ApiOperation({
-    summary: 'Список регламентов',
-    description: 'Получение всех шаблонов ТО.',
-  })
-  findAll() {
-    return this.maintenanceService.findAll();
+  findAll(
+    @CurrentUser() user: { id: string; role: Role },
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.maintenanceService.findAll(
+      user,
+      page ? +page : 1,
+      limit ? +limit : 10,
+      search,
+    );
   }
 }

@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Role, TaskStatus, WorkOrderStatus } from '@prisma/client';
+import { Prisma, Role, TaskStatus, WorkOrderStatus } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { UpdateTaskStatusDto } from './dto/update-status.dto';
 import { CompleteTaskDto } from './dto/complete-status.dto';
@@ -12,57 +12,85 @@ import { CompleteTaskDto } from './dto/complete-status.dto';
 export class TasksService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  // Получение списка задач
-  async findAll(user: { id: string; role: Role }) {
-    // Оператор видит задачи, которые ожидают или просрочены
-    if (user.role === Role.OPERATOR) {
-      return this.prismaService.maintenanceTask.findMany({
-        where: {
-          status: {
-            in: [
-              TaskStatus.PENDING,
-              TaskStatus.IN_PROGRESS,
-              TaskStatus.OVERDUE,
+  async findAll(
+    user: { id: string; role: Role },
+    page: number = 1,
+    limit: number = 10,
+    search?: string,
+  ) {
+    if (!user) {
+      return { data: [], meta: { total: 0, page, limit, totalPages: 0 } };
+    }
+
+    const skip = (page - 1) * limit;
+
+    const searchWhere: Prisma.MaintenanceTaskWhereInput = search
+      ? {
+          plan: {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' } },
+              {
+                vehicle: {
+                  licensePlate: { contains: search, mode: 'insensitive' },
+                },
+              },
             ],
           },
-        },
+        }
+      : {};
+
+    const roleWhere: Prisma.MaintenanceTaskWhereInput =
+      user.role === Role.OPERATOR
+        ? {
+            status: {
+              in: [
+                TaskStatus.PENDING,
+                TaskStatus.IN_PROGRESS,
+                TaskStatus.OVERDUE,
+              ],
+            },
+          }
+        : {};
+
+    const where: Prisma.MaintenanceTaskWhereInput = {
+      ...searchWhere,
+      ...roleWhere,
+    };
+
+    const [data, total] = await Promise.all([
+      this.prismaService.maintenanceTask.findMany({
+        where,
+        skip,
+        take: limit,
         include: {
           plan: {
             include: {
               vehicle: true,
             },
           },
+          workOrder: true,
         },
         orderBy: { scheduledDate: 'asc' },
-      });
-    }
+      }),
+      this.prismaService.maintenanceTask.count({ where }),
+    ]);
 
-    // Менеджер и Администратор видят все задачи
-    return this.prismaService.maintenanceTask.findMany({
-      include: {
-        plan: {
-          include: {
-            vehicle: true,
-          },
-        },
-        createdBy: true,
-        workOrder: true,
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
       },
-    });
+    };
   }
 
-  // Смена статуса
   async updateStatus(id: string, dto: UpdateTaskStatusDto) {
     const task = await this.prismaService.maintenanceTask.findUnique({
       where: { id },
     });
     if (!task) throw new NotFoundException('Задача не найдена');
-
-    if (dto.status === TaskStatus.COMPLETED) {
-      throw new BadRequestException(
-        'Для завершения задачи необходимо использовать endpoint /complete с оформлением заказа-наряда',
-      );
-    }
 
     return this.prismaService.maintenanceTask.update({
       where: { id },
@@ -70,7 +98,6 @@ export class TasksService {
     });
   }
 
-  // Завершение задачи
   async completeTask(taskId: string, dto: CompleteTaskDto, userId: string) {
     const task = await this.prismaService.maintenanceTask.findUnique({
       where: { id: taskId },
@@ -85,7 +112,6 @@ export class TasksService {
     const workOrderNumber = `WO-${Date.now().toString().slice(-8)}`;
 
     return this.prismaService.$transaction(async (prisma) => {
-      // Создание заказа-наряда
       const workOrder = await prisma.workOrder.create({
         data: {
           number: workOrderNumber,
@@ -93,22 +119,20 @@ export class TasksService {
           totalCost: dto.totalCost,
           notes: dto.notes,
           performedAt: new Date(),
-          executorId: userId, // Оператор, который выполнил работу
-          vehicleId: task.plan.vehicleId, // Привязываем к авто
+          executorId: userId,
+          vehicleId: task.plan.vehicleId,
         },
       });
 
-      // Обновление статуса задачи и привязка WorkOrder
       const updatedTask = await prisma.maintenanceTask.update({
         where: { id: taskId },
         data: {
           status: TaskStatus.COMPLETED,
           completedAt: new Date(),
-          workOrderId: workOrder.id,
         },
       });
 
-      return { updatedTask, workOrder };
+      return { task: updatedTask, workOrder };
     });
   }
 }

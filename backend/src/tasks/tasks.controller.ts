@@ -6,6 +6,7 @@ import {
   Post,
   Put,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { TasksService } from './tasks.service';
 import { CurrentUser } from 'src/core/decorators/current-user.decorator';
@@ -30,18 +31,26 @@ import {
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
-  // Список задач (доступен всем)
   @Get()
   @ApiOperation({
     summary: 'Список задач',
     description:
       'Возвращает задачи в зависимости от роли (Оператор видит только активные).',
   })
-  findAll(@CurrentUser() user: any) {
-    return this.tasksService.findAll(user);
+  findAll(
+    @CurrentUser() user: { id: string; role: Role },
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.tasksService.findAll(
+      user,
+      page ? +page : 1,
+      limit ? +limit : 10,
+      search,
+    );
   }
 
-  // Смена статуса
   @Put(':id/status')
   @Roles(Role.ADMIN, Role.MANAGER, Role.OPERATOR)
   @ApiOperation({
@@ -53,22 +62,16 @@ export class TasksController {
     return this.tasksService.updateStatus(id, dto);
   }
 
-  // Завершение задачи, создание WorkOrder
   @Post(':id/complete')
   @Roles(Role.OPERATOR, Role.ADMIN)
   @ApiOperation({
     summary: 'Завершить задачу',
     description: 'Выполняет задачу и создает Заказ-наряд (WorkOrder).',
   })
-  @ApiParam({ name: 'id', description: 'UUID задачи' })
-  @ApiResponse({
-    status: 201,
-    description: 'Задача закрыта, заказ-наряд создан.',
-  })
   completeTask(
     @Param('id') id: string,
     @Body() dto: CompleteTaskDto,
-    @CurrentUser() user: any,
+    @CurrentUser() user: { id: string },
   ) {
     return this.tasksService.completeTask(id, dto, user.id);
   }

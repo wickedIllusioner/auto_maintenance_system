@@ -6,8 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
-import { Role } from '@prisma/client';
-import { CurrentUser } from 'src/core/decorators/current-user.decorator';
+import { Prisma, Role } from '@prisma/client';
 import { UpdateMileageDto } from './dto/update-mileage.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 
@@ -15,34 +14,69 @@ import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 export class VehiclesService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  // Создание ТС
   async create(dto: CreateVehicleDto) {
     return this.prismaService.vehicle.create({
       data: dto,
     });
   }
 
-  // Получение списка ТС с учетом роли
-  async findAll(user: { id: string; role: Role }) {
-    if (user.role === Role.DRIVER) {
-      return this.prismaService.vehicle.findMany({
-        where: { ownerId: user.id, isActive: true },
-      });
+  async findAll(
+    user: { id: string; role: Role },
+    page: number = 1,
+    limit: number = 10,
+    search?: string,
+  ) {
+    if (!user) {
+      throw new Error('User not found');
     }
 
-    return this.prismaService.vehicle.findMany({
-      include: {
-        owner: {
-          select: {
-            fullName: true,
-            email: true,
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.VehicleWhereInput = {
+      ...(user?.role === Role.DRIVER
+        ? { ownerId: user.id, isActive: true }
+        : {}),
+      ...(search
+        ? {
+            OR: [
+              { brand: { contains: search, mode: 'insensitive' } },
+              { model: { contains: search, mode: 'insensitive' } },
+              { licensePlate: { contains: search, mode: 'insensitive' } },
+              { vin: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [data, total] = await Promise.all([
+      this.prismaService.vehicle.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          owner: {
+            select: {
+              fullName: true,
+              email: true,
+            },
           },
         },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prismaService.vehicle.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
       },
-    });
+    };
   }
 
-  // Получение одного ТС
   async findOne(id: string, user: { id: string; role: Role }) {
     const vehicle = await this.prismaService.vehicle.findUnique({
       where: { id },
@@ -61,12 +95,10 @@ export class VehiclesService {
     return vehicle;
   }
 
-  // Редактирование данных о ТС
   async update(id: string, dto: UpdateVehicleDto) {
     const vehicle = await this.prismaService.vehicle.findUnique({
       where: { id },
     });
-
     if (!vehicle)
       throw new NotFoundException('Транспортное средство не найдено');
 
@@ -76,7 +108,6 @@ export class VehiclesService {
     });
   }
 
-  // Обновление пробега
   async updateMileage(
     id: string,
     dto: UpdateMileageDto,
@@ -96,8 +127,13 @@ export class VehiclesService {
     });
   }
 
-  // Списание ТС
-  async deactivate(id: string) {
+  async remove(id: string) {
+    const vehicle = await this.prismaService.vehicle.findUnique({
+      where: { id },
+    });
+    if (!vehicle)
+      throw new NotFoundException('Транспортное средство не найдено');
+
     return this.prismaService.vehicle.update({
       where: { id },
       data: { isActive: false },

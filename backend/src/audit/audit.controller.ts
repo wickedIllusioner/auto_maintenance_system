@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, UseGuards, Query } from '@nestjs/common';
 import { AuditService } from './audit.service';
 import { JwtAuthGuard } from 'src/core/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/core/guards/roles.guard';
@@ -22,14 +22,18 @@ export class AuditController {
   @Roles(Role.ADMIN)
   @ApiOperation({
     summary: 'Получить журнал действий',
-    description: 'Доступно только Администратору.',
+    description: 'Доступно только Администратору (с пагинацией и поиском).',
   })
   @ApiResponse({ status: 200, description: 'Успешное получение логов.' })
-  @ApiResponse({
-    status: 403,
-    description: 'Доступ запрещен (недостаточно прав).',
-  })
-  getLogs() {
-    return this.auditService.getAuditLog();
+  getLogs(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.auditService.getAuditLog(
+      page ? +page : 1,
+      limit ? +limit : 15,
+      search,
+    );
   }
 }

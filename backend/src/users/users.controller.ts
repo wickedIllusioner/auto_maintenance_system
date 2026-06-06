@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from 'src/core/guards/jwt-auth.guard';
@@ -43,8 +44,8 @@ export class UsersController {
   @Get('pending')
   @Roles(Role.ADMIN, Role.MANAGER)
   @ApiOperation({
-    summary: 'Заявки на регистрацию',
-    description: 'Список водителей, ожидающих подтверждения.',
+    summary: 'Список заявок',
+    description: 'Получение пользователей, ожидающих подтверждения.',
   })
   getPending() {
     return this.usersService.getPendingUsers();
@@ -65,10 +66,21 @@ export class UsersController {
   @Roles(Role.ADMIN, Role.MANAGER)
   @ApiOperation({
     summary: 'Список пользователей',
-    description: 'Получение всех зарегистрированных сотрудников.',
+    description:
+      'Получение всех зарегистрированных сотрудников с пагинацией и фильтрами.',
   })
-  findAll() {
-    return this.usersService.findAll();
+  findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+    @Query('role') role?: Role,
+  ) {
+    return this.usersService.findAll(
+      page ? +page : 1,
+      limit ? +limit : 10,
+      search,
+      role,
+    );
   }
 
   @Patch(':id/role')
@@ -97,7 +109,7 @@ export class UsersController {
     summary: 'Удалить пользователя',
     description: 'Полное удаление учетной записи.',
   })
-  deleteUser(@Param('id') id: string) {
+  remove(@Param('id') id: string) {
     return this.usersService.deleteUser(id);
   }
 }
