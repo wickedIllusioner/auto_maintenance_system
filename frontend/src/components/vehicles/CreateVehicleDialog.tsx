@@ -61,8 +61,8 @@ export function CreateVehicleDialog({
   // Загружаем список пользователей при открытии модалки
   useEffect(() => {
     if (isOpen) {
-      UserService.getAll()
-        .then((data) => setUsers(data))
+      UserService.getAll(1, 100) // Увеличили лимит до 100, чтобы получить всех водителей
+        .then((response) => setUsers(response.data || []))
         .catch(() => toast.error("Не удалось загрузить список водителей"));
     } else {
       // Сбрасываем форму при закрытии окна
@@ -175,7 +175,7 @@ export function CreateVehicleDialog({
               className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950"
             >
               <option value="">-- Выберите сотрудника --</option>
-              {users.map((u) => (
+              {(Array.isArray(users) ? users : []).map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.fullName} ({u.role})
                 </option>

@@ -43,7 +43,9 @@ export function EditVehicleDialog({ vehicle, isOpen, onClose, onSuccess }: EditV
 
   useEffect(() => {
     if (isOpen) {
-      UserService.getAll().then(setUsers).catch(() => toast.error('Ошибка загрузки водителей'));
+      UserService.getAll(1, 100).then((response) => { // Увеличили лимит до 100, чтобы получить всех водителей
+        setUsers(response.data || []);
+      }).catch(() => toast.error('Ошибка загрузки водителей'));
       
       // Заполняем форму текущими данными
       if (vehicle) {
@@ -121,7 +123,7 @@ export function EditVehicleDialog({ vehicle, isOpen, onClose, onSuccess }: EditV
           <FormGroup label="Владелец (Водитель) *" error={errors.ownerId?.message}>
             <select {...register('ownerId')} className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
               <option value="">-- Выберите сотрудника --</option>
-              {users.map((u) => (
+              {(Array.isArray(users) ? users : []).map((u) => (
                 <option key={u.id} value={u.id}>{u.fullName} ({u.role})</option>
               ))}
             </select>
