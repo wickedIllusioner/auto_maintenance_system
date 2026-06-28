@@ -26,17 +26,14 @@ services:
           memory: 256M
 
   backend:
-    build: 
-      context: ./backend
-      dockerfile: Dockerfile
-    # image: ghcr.io/твое-имя/auto-backend:latest # Раскомментировать для CI/CD
+    image: xxxvanya228xxx/auto-fleet-backend:latest
     container_name: auto_backend
     env_file:
       - .env
     environment:
       - PORT=${SERVER_PORT}
       - DATABASE_URL=${DATABASE_URL}
-      # - JWT_SECRET=super_secret_jwt_key
+      - JWT_SECRET=${JWT_SECRET}
     ports:
       - "${SERVER_PORT}:${SERVER_PORT}"
     depends_on:
@@ -51,12 +48,7 @@ services:
           memory: 512M
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-      args:
-        - NEXT_PUBLIC_API_URL=${SERVER_URL}
-    # image: ghcr.io/твое-имя/auto-frontend:latest # Раскомментировать для CI/CD
+    image: xxxvanya228xxx/auto-fleet-frontend:latest
     container_name: auto_frontend
     env_file:
       - .env

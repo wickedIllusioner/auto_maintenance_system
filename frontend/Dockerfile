@@ -2,7 +2,7 @@ FROM oven/bun:1 AS builder
 WORKDIR /app
 
 COPY package.json bun.lockb ./
-RUN bun install
+RUN bun install --frozen-lockfile
 
 COPY . .
 ARG NEXT_PUBLIC_API_URL
@@ -18,8 +18,8 @@ ENV PORT=3000
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
-COPY --from=builder /app/package.json ./
-COPY --from=builder /app/next.config.ts ./
+# COPY --from=builder /app/package.json ./
+# COPY --from=builder /app/next.config.ts ./
 
 EXPOSE 3000
 
