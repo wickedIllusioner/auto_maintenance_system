@@ -43,6 +43,7 @@ function Calendar({
           date.toLocaleString(locale?.code, { month: "short" }),
         ...formatters,
       }}
+      /* @ts-ignore */
       classNames={{
         root: cn("w-fit", defaultClassNames.root),
         months: cn(
@@ -132,7 +133,7 @@ function Calendar({
         ),
         hidden: cn("invisible", defaultClassNames.hidden),
         ...classNames,
-      }}
+      } as any}
       components={{
         Root: ({ className, rootRef, ...props }) => {
           return (

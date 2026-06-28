@@ -39,7 +39,7 @@ type LoginValues = z.infer<typeof loginSchema>;
 type RegisterValues = z.infer<typeof registerSchema>;
 
 export default function LoginPage() {
-  const theme = useTheme();
+  const { theme } = useTheme();
   const router = useRouter();
   const setUser = useAuthStore((state) => state.setUser);
 

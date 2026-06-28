@@ -7,7 +7,8 @@ import * as z from 'zod';
 import { toast } from 'sonner';
 
 import { VehicleService } from '@/services/vehicle.service';
-import { UserService, IUser } from '@/services/user.service';
+import { UserService } from '@/services/user.service';
+import { IUser } from '@/types/user.interface';
 import { IVehicle } from '@/types/vehicle.interface';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';

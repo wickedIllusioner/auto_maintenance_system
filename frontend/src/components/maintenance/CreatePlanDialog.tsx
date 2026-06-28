@@ -28,7 +28,7 @@ const planSchema = z.object({
   intervalValue: z.string().min(1, 'Укажите значение интервала'),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
   estimatedCost: z.string().optional(),
-  isRecurring: z.boolean().default(false),
+  isRecurring: z.boolean(),
   vehicleId: z.string().uuid('Выберите автомобиль'),
 });
 
@@ -62,8 +62,8 @@ export function CreatePlanDialog({ isOpen, onClose, onSuccess }: CreatePlanDialo
   // Загружаем активные ТС
   useEffect(() => {
     if (isOpen) {
-      VehicleService.getAll()
-        .then((data) => setVehicles(data.filter(v => v.isActive))) // Только активные машины
+      VehicleService.getAll(1, 1000)
+        .then((response) => setVehicles(response.data.filter(v => v.isActive))) // Только активные машины
         .catch(() => toast.error('Не удалось загрузить автопарк'));
     } else {
       reset();
