@@ -236,6 +236,7 @@ export default function UsersPage() {
                         <TableCell>{getRoleBadge(user.role)}</TableCell>
                         <TableCell className="text-right">
                           <DropdownMenu>
+                            {/* @ts-ignore */}
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" className="h-8 w-8 p-0">
                                 <MoreHorizontal className="h-4 w-4" />

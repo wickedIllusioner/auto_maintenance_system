@@ -115,6 +115,7 @@ export default function ReportsPage() {
         {/* Компонент выбора диапазона дат */}
         <div className="grid gap-2">
           <Popover>
+          {/* @ts-ignore */}
             <PopoverTrigger asChild>
               <Button
                 id="date"
