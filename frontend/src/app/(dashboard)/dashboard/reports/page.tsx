@@ -177,7 +177,6 @@ export default function ReportsPage() {
 
               {/* Сам календарь */}
               <Calendar
-                initialFocus
                 mode="range"
                 defaultMonth={date?.from}
                 selected={date}
