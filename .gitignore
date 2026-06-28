@@ -45,7 +45,6 @@ desktop.ini
 ehthumbs.db
 
 docker-compose.override.yml
-.dockerignore
 
 !prisma/schema.prisma
 prisma/*.db
