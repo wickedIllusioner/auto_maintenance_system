@@ -49,8 +49,8 @@ export default function MyVehiclePage() {
     try {
       setIsLoading(true);
       // Запрашиваем все машины и ищем ту, которая привязана к текущему водителю
-      const allVehicles = await VehicleService.getAll();
-      const myCar = allVehicles.find((v) => v.ownerId === user.id);
+      const allVehicles = await VehicleService.getAll(1, 1000);
+      const myCar = allVehicles.data.find((v) => v.ownerId === user.id);
       
       setVehicle(myCar || null);
     } catch (error: any) {
