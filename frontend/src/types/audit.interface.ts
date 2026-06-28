@@ -1,3 +1,5 @@
+export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'LOGIN' | 'STATUS_CHANGE';
+
 export interface IAuditLog {
   id: string;
   
