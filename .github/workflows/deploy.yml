@@ -38,6 +38,8 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/auto-fleet-frontend:latest
+          build-args: |
+            NEXT_PUBLIC_API_URL=http://217.71.129.139:4222/api
           cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/auto-fleet-frontend:buildcache
           cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/auto-fleet-frontend:buildcache,mode=max
 
