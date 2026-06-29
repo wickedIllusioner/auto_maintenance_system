@@ -20,4 +20,4 @@ COPY --from=builder /app/prisma.config.ts ./
 
 EXPOSE 5000
 
-CMD [ "bun", "run", "dist/main.js" ]
+CMD [ "bun", "run", "dist/src/main.js" ]
