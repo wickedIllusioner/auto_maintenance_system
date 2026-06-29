@@ -23,4 +23,4 @@ RUN ln -s /app/dist/src /app/node_modules/src
 
 EXPOSE 5000
 
-CMD [ "sh", "-c", "bunx prisma migrate deploy && bun run dist/src/main.js" ]
+CMD [ "sh", "-c", "bunx prisma db push && bun run dist/src/main.js" ]
