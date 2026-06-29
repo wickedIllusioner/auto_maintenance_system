@@ -53,7 +53,7 @@ export function Header() {
 
       <div className="flex items-center gap-4">
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2 outline-none cursor-pointer border-none bg-transparent">
+          <DropdownMenuTrigger className="flex items-center gap-2 outline-none border-none bg-transparent">
             <div className="text-right hidden sm:block">
               <p className="text-sm font-medium text-slate-900 leading-none mb-1">
                 {displayName}
@@ -67,22 +67,6 @@ export function Header() {
             </Avatar>
           </DropdownMenuTrigger>
           
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Мой аккаунт</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-          
-              <DropdownMenuItem className="text-slate-600 cursor-pointer">
-                <UserIcon className="mr-2 h-4 w-4" />
-                <span>Профиль</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem className="text-slate-600 cursor-pointer">
-                <Settings className="mr-2 h-4 w-4" />
-                <span>Настройки</span>
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            
-          </DropdownMenuContent>
         </DropdownMenu>
       </div>
     </header>

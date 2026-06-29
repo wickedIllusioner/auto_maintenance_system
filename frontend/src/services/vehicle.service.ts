@@ -51,4 +51,9 @@ export const VehicleService = {
     );
     return response.data;
   },
+
+  async restore(id: string) {
+    const response = await axiosAuth.patch<IVehicle>(`/vehicles/${id}/restore`);
+    return response.data;
+  },
 };

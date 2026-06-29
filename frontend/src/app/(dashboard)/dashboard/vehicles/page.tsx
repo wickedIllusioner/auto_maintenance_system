@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import Link from "next/link";
 import {
   Plus,
   Car,
@@ -11,6 +12,9 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  MoreHorizontal,
+  FileText,
+  RotateCcw,
 } from "lucide-react";
 
 import { VehicleService } from "@/services/vehicle.service";
@@ -31,12 +35,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function VehiclesPage() {
   const user = useAuthStore((state) => state.user);
 
   const [vehicles, setVehicles] = useState<IVehicle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isFetching, setIsFetching] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const [editingVehicle, setEditingVehicle] = useState<IVehicle | null>(null);
@@ -49,7 +60,7 @@ export default function VehiclesPage() {
 
   const fetchVehicles = async () => {
     try {
-      setIsLoading(true);
+      setIsFetching(true);
       const response = await VehicleService.getAll(page, limit, search);
       setVehicles(response.data);
       setTotalPages(response.meta.totalPages || 1);
@@ -58,12 +69,12 @@ export default function VehiclesPage() {
       toast.error(error.response?.data?.message || "Ошибка при загрузке ТС");
     } finally {
       setIsLoading(false);
+      setIsFetching(false);
     }
   };
 
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
-      setPage(1);
       fetchVehicles();
     }, 300);
 
@@ -72,7 +83,6 @@ export default function VehiclesPage() {
   }, [search]);
 
   useEffect(() => {
-    if (search) return;
     fetchVehicles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
@@ -107,16 +117,49 @@ export default function VehiclesPage() {
     }
   };
 
+  const handleDeleteSingle = async (id: string) => {
+    if (!window.confirm("Вы уверены, что хотите списать это ТС?")) return;
+    try {
+      setIsLoading(true);
+      await VehicleService.delete(id);
+      toast.success("Транспортное средство успешно списано");
+      await fetchVehicles();
+    } catch (error: any) {
+      toast.error("Произошла ошибка при удалении ТС");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRestoreSingle = async (id: string) => {
+    if (!window.confirm("Вы уверены, что хотите восстановить это ТС?")) return;
+    try {
+      setIsLoading(true);
+      await VehicleService.restore(id);
+      toast.success("Транспортное средство успешно восстановлено");
+      await fetchVehicles();
+    } catch (error: any) {
+      toast.error("Произошла ошибка при восстановлении ТС");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            Автопарк
-          </h2>
-          <p className="text-sm text-slate-500">
-            Управление транспортными средствами организации.
-          </p>
+        <div className="flex items-center gap-3">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+              Автопарк
+            </h2>
+            <p className="text-sm text-slate-500">
+              Управление транспортными средствами организации.
+            </p>
+          </div>
+          {isFetching && !isLoading && (
+            <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+          )}
         </div>
 
         <div className="flex flex-col sm:flex-row items-center gap-3">
@@ -148,15 +191,12 @@ export default function VehiclesPage() {
         </div>
       </div>
 
-      <div className="border rounded-md bg-white relative">
-        {/* Малый спиннер в углу, а не полная перезагрузка */}
-        {isLoading && (
-          <div className="absolute top-4 right-4 z-10">
-            <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+      <div className="border rounded-md bg-white">
+        {isLoading && vehicles.length === 0 ? (
+          <div className="flex justify-center items-center p-12">
+            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
           </div>
-        )}
-
-        {!isLoading && vehicles.length === 0 ? (
+        ) : vehicles.length === 0 ? (
           <div className="flex flex-col justify-center items-center p-12 text-slate-500">
             <Car className="h-12 w-12 mb-4 text-slate-300" />
             <p className="text-lg font-medium">Нет данных</p>
@@ -230,15 +270,57 @@ export default function VehiclesPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      {user && ["ADMIN", "MANAGER"].includes(user.role) && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setEditingVehicle(vehicle)}
-                          className="text-slate-500 hover:text-blue-600"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                      {user && ["ADMIN", "MANAGER"].includes(user.role) ? (
+                        <DropdownMenu>
+                          {/* @ts-ignore */}
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <Link href={`/dashboard/vehicles/${vehicle.id}`}>
+                              <DropdownMenuItem className="cursor-pointer">
+                                <FileText className="mr-2 h-4 w-4 text-blue-600" />
+                                Сведения
+                              </DropdownMenuItem>
+                            </Link>
+                            <DropdownMenuItem
+                              className="cursor-pointer"
+                              onClick={() => setEditingVehicle(vehicle)}
+                            >
+                              <Pencil className="mr-2 h-4 w-4 text-slate-600" />
+                              Изменить
+                            </DropdownMenuItem>
+                            {vehicle.isActive ? (
+                              <DropdownMenuItem
+                                className="text-red-600 cursor-pointer"
+                                onClick={() => handleDeleteSingle(vehicle.id)}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Списать
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem
+                                className="text-green-600 cursor-pointer"
+                                onClick={() => handleRestoreSingle(vehicle.id)}
+                              >
+                                <RotateCcw className="mr-2 h-4 w-4" />
+                                Восстановить
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : (
+                        <Link href={`/dashboard/vehicles/${vehicle.id}`}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-slate-500 hover:text-blue-600"
+                          >
+                            <FileText className="h-4 w-4" />
+                          </Button>
+                        </Link>
                       )}
                     </TableCell>
                   </TableRow>

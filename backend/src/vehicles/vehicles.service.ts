@@ -92,7 +92,18 @@ export class VehiclesService {
       );
     }
 
-    return vehicle;
+    const tasks = await this.prismaService.maintenanceTask.findMany({
+      where: { plan: { vehicleId: id }, status: 'COMPLETED' },
+      include: {
+        plan: {
+          select: { name: true },
+        },
+        workOrder: true,
+      },
+      orderBy: { completedAt: 'desc' },
+    });
+
+    return { ...vehicle, tasks };
   }
 
   async update(id: string, dto: UpdateVehicleDto) {
@@ -137,6 +148,19 @@ export class VehiclesService {
     return this.prismaService.vehicle.update({
       where: { id },
       data: { isActive: false },
+    });
+  }
+
+  async restore(id: string) {
+    const vehicle = await this.prismaService.vehicle.findUnique({
+      where: { id },
+    });
+    if (!vehicle)
+      throw new NotFoundException('Транспортное средство не найдено');
+
+    return this.prismaService.vehicle.update({
+      where: { id },
+      data: { isActive: true },
     });
   }
 }
