@@ -18,6 +18,8 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./
 
+RUN ln -s /app/dist/src /app/node_modules/src
+
 EXPOSE 5000
 
 CMD [ "bun", "run", "dist/src/main.js" ]
