@@ -57,7 +57,7 @@ jobs:
         
       - name: Run E2E Tests
         working-directory: ./backend
-        run: bun run test:e2e
+        run: bun run test:e2e -- --forceExit
         env:
           DATABASE_URL: postgresql://postgres:test_password@localhost:5432/auto_fleet_test?schema=public
           JWT_SECRET: super_secret_key_for_temporary_github_e2e_tests

@@ -37,7 +37,8 @@ describe('Автопарк и Авторизация (e2e)', () => {
         })
         .expect(200);
 
-      expect(response.body).toHaveProperty('user');
+      expect(response.body).toHaveProperty('id');
+      expect(response.body.role).toBe('ADMIN');
     });
   });
 
