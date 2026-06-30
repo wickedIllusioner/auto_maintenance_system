@@ -33,7 +33,7 @@ describe('Автопарк и Авторизация (e2e)', () => {
         .post('/auth/login')
         .send({
           email: 'admin@auto-fleet.com',
-          password: 'Admin12345',
+          password: 'Password123!',
         })
         .expect(200);
 
