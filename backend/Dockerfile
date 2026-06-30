@@ -19,6 +19,9 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./
 
+COPY --from=builder /app/test ./test
+COPY --from=builder /app/src ./src
+
 RUN ln -s /app/dist/src /app/node_modules/src
 
 EXPOSE 5000

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Res, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from 'src/core/guards/jwt-auth.guard';
@@ -54,9 +54,10 @@ export class AuthController {
     description:
       'Устанавливает HttpOnly куки с токенами. Защищено от Brute-force.',
   })
-  @ApiResponse({ status: 201, description: 'Успешный вход.' })
+  @ApiResponse({ status: 200, description: 'Успешный вход.' })
   @ApiResponse({ status: 401, description: 'Неверный email или пароль.' })
   @ApiResponse({ status: 403, description: 'Аккаунт не подтвержден.' })
+  @HttpCode(HttpStatus.OK)
   async login(
     @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) res: Response,

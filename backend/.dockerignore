@@ -6,6 +6,4 @@ dist
 .env.*
 *.md
 docker-compose*.yml
-test
-coverage
 .vscode
