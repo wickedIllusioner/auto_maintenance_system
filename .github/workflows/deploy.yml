@@ -48,6 +48,12 @@ jobs:
         run: bunx prisma db push
         env:
           DATABASE_URL: postgresql://postgres:test_password@localhost:5432/auto_fleet_test?schema=public
+      
+      - name: Seed Test Database
+        working-directory: ./backend
+        run: bunx prisma db seed
+        env:
+          DATABASE_URL: postgresql://postgres:test_password@localhost:5432/auto_fleet_test?schema=public
         
       - name: Run E2E Tests
         working-directory: ./backend
