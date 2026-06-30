@@ -11,6 +11,8 @@ RUN bun run build
 FROM oven/bun:1-alpine AS runner
 WORKDIR /app
 
+RUN apk add --no-cache nodejs
+
 ENV NODE_ENV=production
 
 COPY --from=builder /app/package.json ./package.json
