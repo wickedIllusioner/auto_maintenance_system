@@ -12,7 +12,10 @@ const mockPrismaService = {
   workOrder: {
     create: jest.fn(),
   },
-  // Мокаем транзакцию: просто вызываем переданную функцию с нашим же mockPrismaService
+  taskLog: {
+    create: jest.fn(),
+  },
+  // Мок транзакции: вызов переданной функции с mockPrismaService
   $transaction: jest
     .fn()
     .mockImplementation(async (cb) => cb(mockPrismaService)),
