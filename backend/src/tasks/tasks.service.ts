@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role, TaskStatus, WorkOrderStatus } from '@prisma/client';
+import { Prisma, Role, TaskStatus, WorkOrderStatus, ActionType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { UpdateTaskStatusDto } from './dto/update-status.dto';
 import { CompleteTaskDto } from './dto/complete-status.dto';
