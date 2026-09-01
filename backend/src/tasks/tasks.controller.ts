@@ -58,8 +58,8 @@ export class TasksController {
     description: 'Перевод задачи в работу (IN_PROGRESS) и т.д.',
   })
   @ApiParam({ name: 'id', description: 'UUID задачи' })
-  updateStatus(@Param('id') id: string, @Body() dto: UpdateTaskStatusDto) {
-    return this.tasksService.updateStatus(id, dto);
+  updateStatus(@Param('id') id: string, @Body() dto: UpdateTaskStatusDto, @CurrentUser() user: { id: string }) {
+    return this.tasksService.updateStatus(id, dto, user.id);
   }
 
   @Post(':id/complete')

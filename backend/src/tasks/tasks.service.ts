@@ -86,16 +86,28 @@ export class TasksService {
     };
   }
 
-  async updateStatus(id: string, dto: UpdateTaskStatusDto) {
+  async updateStatus(id: string, dto: UpdateTaskStatusDto, userId?: string) {
     const task = await this.prismaService.maintenanceTask.findUnique({
       where: { id },
     });
     if (!task) throw new NotFoundException('Задача не найдена');
 
-    return this.prismaService.maintenanceTask.update({
+    const updatedTask = await this.prismaService.maintenanceTask.update({
       where: { id },
       data: { status: dto.status },
     });
+
+    await this.prismaService.taskLog.create({
+      data: {
+        taskId: id,
+        oldStatus: task.status,
+        newStatus: dto.status,
+        actionType: ActionType.UPDATE,
+        changedById: userId,
+      },
+    });
+
+    return updatedTask;
   }
 
   async completeTask(taskId: string, dto: CompleteTaskDto, userId: string) {
@@ -129,6 +141,16 @@ export class TasksService {
         data: {
           status: TaskStatus.COMPLETED,
           completedAt: new Date(),
+        },
+      });
+
+      await prisma.taskLog.create({
+        data: {
+          taskId: taskId,
+          oldStatus: task.status,
+          newStatus: TaskStatus.COMPLETED,
+          actionType: ActionType.UPDATE,
+          changedById: userId,
         },
       });
 
