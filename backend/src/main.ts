@@ -25,7 +25,9 @@ async function bootstrap() {
 
   // Настройка CORS
   app.enableCors({
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    origin: (origin, callback) => {
+      callback(null, true);
+    },
     credentials: true,
   });
 
