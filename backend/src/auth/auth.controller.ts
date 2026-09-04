@@ -21,10 +21,12 @@ export class AuthController {
 
   // Конфигурация куки
   private setCookies(res: Response, accessToken: string, refreshToken: string) {
+    const isProduction = process.env.NODE_ENV === 'production';
+
     const cookieOptions = {
       httpOnly: true, // запрет к кукам из JS
       sameSite: 'lax' as const, // защита от CSRF
-      secure: true,
+      secure: isProduction,
     };
 
     res.cookie('accessToken', accessToken, {
