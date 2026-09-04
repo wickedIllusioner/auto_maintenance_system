@@ -8,7 +8,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  // Доверяем первому прокси-серверу перед Node.js
+  // Доверие первому прокси-серверу перед Node.js
   app.set('trust proxy', 1);
 
   // Парсер кук

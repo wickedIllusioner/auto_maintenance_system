@@ -30,7 +30,6 @@ axiosAuth.interceptors.response.use(
         await authService.getNewTokens();
         return axiosAuth.request(originalRequest);
       } catch (e) {
-        // Only redirect to login if we're not already on login page
         if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
           window.location.href = "/login";
         }

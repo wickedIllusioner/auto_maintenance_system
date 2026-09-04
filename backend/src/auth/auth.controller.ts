@@ -24,6 +24,7 @@ export class AuthController {
     const cookieOptions = {
       httpOnly: true, // запрет к кукам из JS
       sameSite: 'lax' as const, // защита от CSRF
+      secure: true,
     };
 
     res.cookie('accessToken', accessToken, {
