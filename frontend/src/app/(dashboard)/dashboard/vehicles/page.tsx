@@ -132,8 +132,8 @@ export default function VehiclesPage() {
             <thead className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
               <tr>
                 <th className="px-5 py-3.5">Марка и Модель</th>
-                <th className="px-5 py-3.5">Гос. номер (Конфиденциально)</th>
-                <th className="px-5 py-3.5">VIN-номер (Конфиденциально)</th>
+                <th className="px-5 py-3.5">Гос. номер</th>
+                <th className="px-5 py-3.5">VIN-номер</th>
                 <th className="px-5 py-3.5">Пробег</th>
                 <th className="px-5 py-3.5">Статус</th>
                 <th className="px-5 py-3.5 text-right">Действия</th>

@@ -14,10 +14,13 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 import { UserService } from "@/services/user.service";
 import { IUser } from "@/types/user.interface";
+import { formatMaskedEmail } from "@/utils/mask.util";
 
 import { CreateUserDialog } from "@/components/users/CreateUserDialog";
 import { ChangeRoleDialog } from "@/components/users/ChangeRoleDialog";
@@ -72,6 +75,13 @@ export default function UsersPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
   const limit = 10;
+
+  // Состояние отображения скрытых email адресов по 152-ФЗ
+  const [unmaskedEmails, setUnmaskedEmails] = useState<Record<string, boolean>>({});
+
+  const toggleMask = (id: string) => {
+    setUnmaskedEmails((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
@@ -167,6 +177,7 @@ export default function UsersPage() {
         </Button>
       </div>
 
+
       <Tabs defaultValue="active" className="w-full">
         <TabsList className="mb-4">
           <TabsTrigger value="active">Активные</TabsTrigger>
@@ -225,49 +236,68 @@ export default function UsersPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {users.map((user) => (
-                      <TableRow key={user.id}>
-                        <TableCell className="font-medium text-slate-900">
-                          {user.fullName}
-                        </TableCell>
-                        <TableCell className="text-slate-600">
-                          {user.email}
-                        </TableCell>
-                        <TableCell>{getRoleBadge(user.role)}</TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
-                            {/* @ts-ignore */}
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                className="cursor-pointer"
-                                onClick={() => setRoleModalUser(user)}
+                    {users.map((user) => {
+                      const isVisible = !!unmaskedEmails[user.id];
+                      return (
+                        <TableRow key={user.id}>
+                          <TableCell className="font-medium text-slate-900">
+                            {user.fullName}
+                          </TableCell>
+                          <TableCell className="text-slate-600">
+                            <div className="inline-flex items-center gap-2 font-mono text-xs">
+                              <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-800">
+                                {formatMaskedEmail(user.email, isVisible)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => toggleMask(user.id)}
+                                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                                title={isVisible ? "Скрыть email" : "Показать email"}
                               >
-                                <ShieldCheck className="mr-2 h-4 w-4" /> Сменить
-                                роль
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                className="cursor-pointer"
-                                onClick={() => setPasswordModalUser(user)}
-                              >
-                                <KeyRound className="mr-2 h-4 w-4" /> Сбросить
-                                пароль
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                className="text-red-600 cursor-pointer"
-                                onClick={() => handleDelete(user.id)}
-                              >
-                                <Trash2 className="mr-2 h-4 w-4" /> Удалить
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                                {isVisible ? (
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Eye className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </TableCell>
+                          <TableCell>{getRoleBadge(user.role)}</TableCell>
+                          <TableCell className="text-right">
+                            <DropdownMenu>
+                              {/* @ts-ignore */}
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                  className="cursor-pointer"
+                                  onClick={() => setRoleModalUser(user)}
+                                >
+                                  <ShieldCheck className="mr-2 h-4 w-4" /> Сменить
+                                  роль
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="cursor-pointer"
+                                  onClick={() => setPasswordModalUser(user)}
+                                >
+                                  <KeyRound className="mr-2 h-4 w-4" /> Сбросить
+                                  пароль
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="text-red-600 cursor-pointer"
+                                  onClick={() => handleDelete(user.id)}
+                                >
+                                  <Trash2 className="mr-2 h-4 w-4" /> Удалить
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
 
@@ -319,32 +349,51 @@ export default function UsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pendingUsers.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell className="font-medium text-slate-900">
-                      {user.fullName}
-                    </TableCell>
-                    <TableCell className="text-slate-600">
-                      {user.email}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        className="bg-green-600 hover:bg-green-700 mr-2"
-                        onClick={() => handleApprove(user.id)}
-                      >
-                        <CheckCircle className="mr-2 h-4 w-4" /> Одобрить
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => handleDelete(user.id)}
-                      >
-                        Отклонить
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {pendingUsers.map((user) => {
+                  const isVisible = !!unmaskedEmails[user.id];
+                  return (
+                    <TableRow key={user.id}>
+                      <TableCell className="font-medium text-slate-900">
+                        {user.fullName}
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        <div className="inline-flex items-center gap-2 font-mono text-xs">
+                          <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-800">
+                            {formatMaskedEmail(user.email, isVisible)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleMask(user.id)}
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                            title={isVisible ? "Скрыть email" : "Показать email"}
+                          >
+                            {isVisible ? (
+                              <EyeOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          className="bg-green-600 hover:bg-green-700 mr-2"
+                          onClick={() => handleApprove(user.id)}
+                        >
+                          <CheckCircle className="mr-2 h-4 w-4" /> Одобрить
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => handleDelete(user.id)}
+                        >
+                          Отклонить
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}
