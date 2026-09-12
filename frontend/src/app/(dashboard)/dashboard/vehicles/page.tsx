@@ -87,7 +87,7 @@ export default function VehiclesPage() {
   const handleRemove = async (id: string) => {
     if (!confirm('Вы уверены, что хотите списать данное транспортное средство?')) return;
     try {
-      await VehicleService.remove(id);
+      await VehicleService.delete(id);
       toast.success('Транспортное средство списано');
       fetchVehicles();
     } catch (error: any) {
