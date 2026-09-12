@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { decryptField } from 'src/core/utils/crypto.util';
+import { decryptField, maskLicensePlate } from 'src/core/utils/crypto.util';
 
 @Injectable()
 export class AuditService {
