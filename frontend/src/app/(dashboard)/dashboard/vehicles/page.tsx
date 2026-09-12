@@ -49,7 +49,7 @@ export default function VehiclesPage() {
   const isPrivileged = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
   // Функция маскирования государственного регистрационного знака (152-ФЗ)
-  const formatMaskedPlate = (plate: string, isVisible: boolean) => {
+  const formatMaskedPlate = (plate: string | null | undefined, isVisible: boolean) => {
     if (!plate) return '—';
     if (isVisible) return plate;
     const clean = plate.trim();
@@ -208,7 +208,7 @@ export default function VehiclesPage() {
                       </td>
 
                       <td className="px-5 py-4 text-neutral-700 dark:text-neutral-300">
-                        {car.currentMileage.toLocaleString()} км
+                        {(car.currentMileage ?? 0).toLocaleString()} км
                       </td>
 
                       <td className="px-5 py-4">
