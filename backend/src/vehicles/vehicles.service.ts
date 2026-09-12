@@ -308,6 +308,64 @@ export class VehiclesService {
       data: { currentMileage: dto.mileage },
     });
 
+    // Проверка приближения планового регламентного ТО (осталось 500 км или менее)
+    try {
+      const upcomingTasks = await this.prismaService.maintenanceTask.findMany({
+        where: {
+          plan: { vehicleId: id },
+          status: TaskStatus.PENDING,
+          scheduledMileage: {
+            not: null,
+            lte: dto.mileage + 500,
+          },
+        },
+        include: {
+          plan: true,
+        },
+      });
+
+      if (upcomingTasks.length > 0 && vehicle.owner?.email) {
+        const tasksListHtml = upcomingTasks
+          .map(
+            (t) =>
+              `<li style="margin-bottom: 6px;">
+                <strong>${t.plan.name}</strong>: плановый пробег 
+                <span style="font-family: monospace;">${t.scheduledMileage?.toLocaleString()} км</span> 
+                (осталось: ~${Math.max(0, (t.scheduledMileage || 0) - dto.mileage)} км)
+              </li>`,
+          )
+          .join('');
+
+        const emailHtml = `
+          <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+            <div style="background-color: #b45309; color: #fff; padding: 20px; text-align: center;">
+              <h2 style="margin: 0; font-size: 20px;">Напоминание о плановом ТО</h2>
+            </div>
+            <div style="padding: 24px;">
+              <p style="font-size: 16px; margin-top: 0;">Здравствуйте, <strong>${vehicle.owner.fullName}</strong>!</p>
+              <p>Показания одометра для вашего автомобиля <strong>${vehicle.brand} ${vehicle.model}</strong> (${vehicle.licensePlate}) были обновлены до <strong>${dto.mileage.toLocaleString()} км</strong>.</p>
+              <p>По регламенту приближается срок выполнения обязательного технического обслуживания:</p>
+              <ul style="background-color: #fefce8; border-left: 4px solid #eab308; padding: 12px 12px 12px 28px; margin: 20px 0; border-radius: 4px;">
+                ${tasksListHtml}
+              </ul>
+              <p>Рекомендуется заблаговременно обратиться к механику сервисной зоны для согласования времени обслуживания.</p>
+            </div>
+            <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px; text-align: center; font-size: 12px; color: #64748b;">
+              Автоматическая система мониторинга автопарка AutoFleet.
+            </div>
+          </div>
+        `;
+
+        this.mailService
+          .sendMail(
+            vehicle.owner.email,
+            `Внимание: Приближение регламентного ТО (${vehicle.brand} ${vehicle.model})`,
+            emailHtml,
+          )
+          .catch(() => {});
+      }
+    } catch {}
+
     return {
       ...updated,
       licensePlate: decryptField(updated.licensePlate),

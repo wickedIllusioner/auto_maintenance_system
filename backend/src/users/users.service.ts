@@ -84,10 +84,42 @@ export class UsersService {
       select: { id: true, email: true, fullName: true, isActive: true },
     });
 
+    const decryptedEmail = decryptField(user.email);
+    const decryptedFullName = decryptField(user.fullName);
+
+    if (decryptedEmail) {
+      const emailHtml = `
+        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+          <div style="background-color: #0f172a; color: #fff; padding: 20px; text-align: center;">
+            <h2 style="margin: 0; font-size: 20px;">Корпоративный автопарк AutoFleet</h2>
+          </div>
+          <div style="padding: 24px;">
+            <p style="font-size: 16px; margin-top: 0;">Здравствуйте, <strong>${decryptedFullName}</strong>!</p>
+            <p>Ваша учетная запись в системе управления автопарком была успешно <strong>одобрена администратором</strong>.</p>
+            <div style="background-color: #f0fdf4; border-left: 4px solid #16a34a; padding: 12px; margin: 20px 0; border-radius: 4px;">
+              <span style="color: #166534; font-weight: bold;">Статус аккаунта: Активен</span>
+            </div>
+            <p>Теперь вам доступен вход в личный кабинет с использованием вашего адреса электронной почты и установленного при регистрации пароля.</p>
+          </div>
+          <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px; text-align: center; font-size: 12px; color: #64748b;">
+            Это автоматическое уведомление, отвечать на него не требуется.
+          </div>
+        </div>
+      `;
+
+      this.mailService
+        .sendMail(
+          decryptedEmail,
+          'Ваша учетная запись активирована | AutoFleet',
+          emailHtml,
+        )
+        .catch(() => {});
+    }
+
     return {
       ...user,
-      email: decryptField(user.email),
-      fullName: decryptField(user.fullName),
+      email: decryptedEmail,
+      fullName: decryptedFullName,
     };
   }
 
