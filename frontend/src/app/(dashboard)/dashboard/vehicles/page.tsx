@@ -2,15 +2,15 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Search, 
-  Plus, 
-  MoreHorizontal, 
-  FileText, 
-  Pencil, 
-  Trash2, 
-  ShieldCheck, 
-  Eye, 
+import {
+  Search,
+  Plus,
+  MoreHorizontal,
+  FileText,
+  Pencil,
+  Trash2,
+  ShieldCheck,
+  Eye,
   EyeOff,
   ChevronLeft,
   ChevronRight
@@ -22,8 +22,11 @@ import { useAuthStore } from "@/hooks/auth/useAuthStore";
 import { CreateVehicleDialog } from '@/components/vehicles/CreateVehicleDialog';
 import { EditVehicleDialog } from '@/components/vehicles/EditVehicleDialog';
 import { IVehicle } from '@/types/vehicle.interface';
+import {
+  formatMaskedPlate,
+  formatMaskedVin,
+} from '@/utils/mask.util';
 
-// Приведение типов для универсальной поддержки интерфейсов модальных окон (open / isOpen)
 const CreateVehicleDialogComponent = CreateVehicleDialog as any;
 const EditVehicleDialogComponent = EditVehicleDialog as any;
 
@@ -35,37 +38,23 @@ export default function VehiclesPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isFetching, setIsFetching] = useState<boolean>(false);
 
-  // Пагинация и поиск
   const [page, setPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [search, setSearch] = useState<string>('');
 
-  // Модальные окна
   const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
   const [editingVehicle, setEditingVehicle] = useState<IVehicle | null>(null);
 
-  // Меню действий (Dropdown)
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
 
-  // Состояние отображения скрытых по 152-ФЗ номеров
   const [unmaskedRows, setUnmaskedRows] = useState<Record<string, boolean>>({});
 
   const isPrivileged = user?.role === 'ADMIN' || user?.role === 'MANAGER';
-
-  // Функция маскирования государственного регистрационного знака (152-ФЗ)
-  const formatMaskedPlate = (plate: string | null | undefined, isVisible: boolean) => {
-    if (!plate) return '—';
-    if (isVisible) return plate;
-    const clean = plate.trim();
-    if (clean.length < 6) return '***';
-    return `${clean[0]}•••${clean.slice(-4)}`;
-  };
 
   const toggleMask = (id: string) => {
     setUnmaskedRows((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // Загрузка транспортных средств
   const fetchVehicles = useCallback(async () => {
     try {
       setIsFetching(true);
@@ -87,7 +76,6 @@ export default function VehiclesPage() {
     return () => clearTimeout(timer);
   }, [fetchVehicles]);
 
-  // Списание ТС (Soft Delete)
   const handleRemove = async (id: string) => {
     if (!confirm('Вы уверены, что хотите списать данное транспортное средство?')) return;
     try {
@@ -103,7 +91,6 @@ export default function VehiclesPage() {
 
   return (
     <div className="space-y-6 p-6">
-      {/* Заголовок и кнопка создания */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
@@ -125,18 +112,6 @@ export default function VehiclesPage() {
         )}
       </div>
 
-      {/* Информационная плашка безопасности по 152-ФЗ */}
-      <div className="flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-xs text-emerald-800 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-950 dark:bg-emerald-950/20 dark:text-emerald-300">
-        <span className="flex items-center gap-2 font-medium">
-          <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-          Персональные данные защищены согласно 152-ФЗ (симметричное шифрование AES-256 на сервере)
-        </span>
-        <span>
-          Доступ к ПДн: <strong className="font-semibold">{isPrivileged ? 'Полный (Администратор/Менеджер)' : 'Ограниченный (маскирование)'}</strong>
-        </span>
-      </div>
-
-      {/* Поиск */}
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
         <input
@@ -146,12 +121,11 @@ export default function VehiclesPage() {
             setSearch(e.target.value);
             setPage(1);
           }}
-          placeholder="Поиск по марке, модели, VIN..."
+          placeholder="Поиск по марке, модели, VIN, гос.номеру..."
           className="w-full rounded-lg border border-neutral-300 bg-white py-2 pl-9 pr-4 text-sm outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:focus:border-neutral-100"
         />
       </div>
 
-      {/* Таблица автомобилей */}
       <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -159,7 +133,7 @@ export default function VehiclesPage() {
               <tr>
                 <th className="px-5 py-3.5">Марка и Модель</th>
                 <th className="px-5 py-3.5">Гос. номер (Конфиденциально)</th>
-                <th className="px-5 py-3.5">VIN-номер</th>
+                <th className="px-5 py-3.5">VIN-номер (Конфиденциально)</th>
                 <th className="px-5 py-3.5">Пробег</th>
                 <th className="px-5 py-3.5">Статус</th>
                 <th className="px-5 py-3.5 text-right">Действия</th>
@@ -188,27 +162,28 @@ export default function VehiclesPage() {
                         {car.brand} {car.model}
                       </td>
 
-                      {/* Маскированный гос. номер по 152-ФЗ */}
                       <td className="px-5 py-4">
                         <div className="inline-flex items-center gap-2 font-mono text-xs">
                           <span className="rounded bg-neutral-100 px-2 py-1 font-semibold text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200">
                             {formatMaskedPlate(car.licensePlate, isVisible)}
                           </span>
-                          {!isPrivileged && (
-                            <button
-                              type="button"
-                              onClick={() => toggleMask(car.id)}
-                              className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
-                              title={isVisible ? 'Скрыть номер' : 'Показать номер'}
-                            >
-                              {isVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggleMask(car.id)}
+                            className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+                            title={isVisible ? 'Скрыть номер' : 'Показать номер'}
+                          >
+                            {isVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
                         </div>
                       </td>
 
-                      <td className="px-5 py-4 font-mono text-xs text-neutral-500">
-                        {car.vin}
+                      <td className="px-5 py-4">
+                        <div className="inline-flex items-center gap-2 font-mono text-xs text-neutral-500">
+                          <span className="rounded bg-neutral-50 px-2 py-1 dark:bg-neutral-900">
+                            {formatMaskedVin(car.vin, isVisible)}
+                          </span>
+                        </div>
                       </td>
 
                       <td className="px-5 py-4 text-neutral-700 dark:text-neutral-300">
@@ -227,7 +202,6 @@ export default function VehiclesPage() {
                         </span>
                       </td>
 
-                      {/* Меню действий */}
                       <td className="relative px-5 py-4 text-right">
                         <button
                           onClick={() => setActiveMenuId(activeMenuId === car.id ? null : car.id)}
@@ -281,7 +255,6 @@ export default function VehiclesPage() {
           </table>
         </div>
 
-        {/* Пагинация */}
         <div className="flex items-center justify-between border-t border-neutral-200 px-5 py-3 text-xs text-neutral-500 dark:border-neutral-800">
           <span>
             Страница {page} из {totalPages || 1}
@@ -307,7 +280,6 @@ export default function VehiclesPage() {
         </div>
       </div>
 
-      {/* Диалоги добавления и редактирования */}
       {isCreateOpen && (
         <CreateVehicleDialogComponent
           open={isCreateOpen}

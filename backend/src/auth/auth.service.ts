@@ -11,6 +11,11 @@ import { LoginDto } from './dto/login.dto';
 import { ConfigService } from '@nestjs/config';
 import { RegisterDto } from './dto/register.dto';
 import { Role } from '@prisma/client';
+import {
+  encryptFieldPreserveCase,
+  decryptField,
+  hashForUniqueness,
+} from 'src/core/utils/crypto.util';
 
 @Injectable()
 export class AuthService {
@@ -20,20 +25,18 @@ export class AuthService {
     private readonly configService: ConfigService,
   ) {}
 
-  // Генерация access + refresh токенов
   async getTokens(userId: string, email: string, role: string) {
     const jwtPayload = { sub: userId, email, role };
     const secret = this.configService.get<string>('JWT_SECRET');
 
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(jwtPayload, { secret, expiresIn: '15m' }), // Access (15 минут)
-      this.jwtService.signAsync(jwtPayload, { secret, expiresIn: '7d' }), // Refresh (7 дней)
+      this.jwtService.signAsync(jwtPayload, { secret, expiresIn: '15m' }),
+      this.jwtService.signAsync(jwtPayload, { secret, expiresIn: '7d' }),
     ]);
 
     return { accessToken, refreshToken };
   }
 
-  // Хеширование, сохранение refresh token в БД
   async updateRefreshTokenHash(userId: string, refreshToken: string) {
     const salt = await bcrypt.genSalt(10);
     const hash = await bcrypt.hash(refreshToken, salt);
@@ -44,10 +47,12 @@ export class AuthService {
     });
   }
 
-  // Открытая регистрация водителей
   async register(dto: RegisterDto) {
-    const existingUser = await this.prismaService.user.findUnique({
-      where: { email: dto.email },
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const emailHash = hashForUniqueness(normalizedEmail);
+
+    const existingUser = await this.prismaService.user.findFirst({
+      where: { emailHash },
     });
 
     if (existingUser) {
@@ -57,11 +62,15 @@ export class AuthService {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(dto.password, salt);
 
-    const user = await this.prismaService.user.create({
+    const encryptedEmail = encryptFieldPreserveCase(normalizedEmail);
+    const encryptedFullName = encryptFieldPreserveCase(dto.fullName);
+
+    await this.prismaService.user.create({
       data: {
-        email: dto.email,
+        email: encryptedEmail,
+        emailHash,
         passwordHash,
-        fullName: dto.fullName,
+        fullName: encryptedFullName,
         role: Role.DRIVER,
         isActive: false,
       },
@@ -72,14 +81,14 @@ export class AuthService {
     };
   }
 
-  // Основной логин
   async login(loginDto: LoginDto) {
-    // Поиск пользователя по email
-    const user = await this.prismaService.user.findUnique({
-      where: { email: loginDto.email },
+    const normalizedEmail = loginDto.email.trim().toLowerCase();
+    const emailHash = hashForUniqueness(normalizedEmail);
+
+    const user = await this.prismaService.user.findFirst({
+      where: { emailHash },
     });
 
-    // Общая ошибка - при отсутствии пользователя или некорректном пароле
     if (
       !user ||
       !(await bcrypt.compare(loginDto.password, user.passwordHash))
@@ -93,21 +102,23 @@ export class AuthService {
       );
     }
 
-    const tokens = await this.getTokens(user.id, user.email, user.role);
+    const decryptedEmail = decryptField(user.email);
+    const decryptedFullName = decryptField(user.fullName);
+
+    const tokens = await this.getTokens(user.id, decryptedEmail, user.role);
     await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
 
     return {
       tokens,
       user: {
         id: user.id,
-        email: user.email,
-        fullName: user.fullName,
+        email: decryptedEmail,
+        fullName: decryptedFullName,
         role: user.role,
       },
     };
   }
 
-  // Выход из профиля
   async logout(userId: string) {
     await this.prismaService.user.updateMany({
       where: { id: userId },
@@ -115,7 +126,6 @@ export class AuthService {
     });
   }
 
-  // Обновление токенов
   async refreshTokens(userId: string, refreshToken: string) {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
@@ -133,7 +143,8 @@ export class AuthService {
       throw new ForbiddenException('Доступ запрещен');
     }
 
-    const tokens = await this.getTokens(userId, user.email, user.role);
+    const decryptedEmail = decryptField(user.email);
+    const tokens = await this.getTokens(userId, decryptedEmail, user.role);
     await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
 
     return tokens;

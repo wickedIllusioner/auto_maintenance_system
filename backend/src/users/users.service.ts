@@ -9,14 +9,22 @@ import * as bcrypt from 'bcrypt';
 import { ChangeRoleDto } from './dto/change-role.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Prisma, Role } from '@prisma/client';
+import {
+  encryptFieldPreserveCase,
+  decryptField,
+  hashForUniqueness,
+} from 'src/core/utils/crypto.util';
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prismaService: PrismaService) {}
 
   async createUser(dto: CreateUserDto) {
-    const existingUser = await this.prismaService.user.findUnique({
-      where: { email: dto.email },
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const emailHash = hashForUniqueness(normalizedEmail);
+
+    const existingUser = await this.prismaService.user.findFirst({
+      where: { emailHash },
     });
 
     if (existingUser) {
@@ -26,22 +34,31 @@ export class UsersService {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(dto.password, salt);
 
+    const encryptedEmail = encryptFieldPreserveCase(normalizedEmail);
+    const encryptedFullName = encryptFieldPreserveCase(dto.fullName);
+
     const user = await this.prismaService.user.create({
       data: {
-        email: dto.email,
+        email: encryptedEmail,
+        emailHash,
         passwordHash,
-        fullName: dto.fullName,
+        fullName: encryptedFullName,
         role: dto.role,
         isActive: true,
       },
     });
 
     const { passwordHash: _, ...result } = user;
-    return result;
+    return {
+      ...result,
+      email: normalizedEmail,
+      fullName: dto.fullName,
+      emailHash: undefined,
+    };
   }
 
   async getPendingUsers() {
-    return this.prismaService.user.findMany({
+    const users = await this.prismaService.user.findMany({
       where: { isActive: false },
       select: {
         id: true,
@@ -52,14 +69,26 @@ export class UsersService {
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    return users.map((u) => ({
+      ...u,
+      email: decryptField(u.email),
+      fullName: decryptField(u.fullName),
+    }));
   }
 
   async approveUser(id: string) {
-    return this.prismaService.user.update({
+    const user = await this.prismaService.user.update({
       where: { id },
       data: { isActive: true },
       select: { id: true, email: true, fullName: true, isActive: true },
     });
+
+    return {
+      ...user,
+      email: decryptField(user.email),
+      fullName: decryptField(user.fullName),
+    };
   }
 
   async findAll(
@@ -73,21 +102,13 @@ export class UsersService {
     const where: Prisma.UserWhereInput = {
       isActive: true,
       ...(role ? { role } : {}),
-      ...(search
-        ? {
-            OR: [
-              { fullName: { contains: search, mode: 'insensitive' } },
-              { email: { contains: search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
     };
 
     const [data, total] = await Promise.all([
       this.prismaService.user.findMany({
         where,
-        skip,
-        take: limit,
+        skip: 0,
+        take: 500,
         select: {
           id: true,
           email: true,
@@ -101,19 +122,37 @@ export class UsersService {
       this.prismaService.user.count({ where }),
     ]);
 
+    let decryptedData = data.map((u) => ({
+      ...u,
+      email: decryptField(u.email),
+      fullName: decryptField(u.fullName),
+    }));
+
+    if (search) {
+      const searchLower = search.trim().toLowerCase();
+      decryptedData = decryptedData.filter(
+        (u) =>
+          u.fullName.toLowerCase().includes(searchLower) ||
+          u.email.toLowerCase().includes(searchLower),
+      );
+    }
+
+    const filteredTotal = decryptedData.length;
+    const paginatedData = decryptedData.slice(skip, skip + limit);
+
     return {
-      data,
+      data: paginatedData,
       meta: {
-        total,
+        total: search ? filteredTotal : total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit),
+        totalPages: Math.ceil((search ? filteredTotal : total) / limit),
       },
     };
   }
 
   async changeRole(id: string, dto: ChangeRoleDto) {
-    return this.prismaService.user.update({
+    const user = await this.prismaService.user.update({
       where: { id },
       data: {
         role: dto.role,
@@ -121,13 +160,19 @@ export class UsersService {
       },
       select: { id: true, email: true, fullName: true, role: true },
     });
+
+    return {
+      ...user,
+      email: decryptField(user.email),
+      fullName: decryptField(user.fullName),
+    };
   }
 
   async resetPassword(id: string, dto: ResetPasswordDto) {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(dto.newPassword, salt);
 
-    return this.prismaService.user.update({
+    const user = await this.prismaService.user.update({
       where: { id },
       data: {
         passwordHash,
@@ -135,6 +180,11 @@ export class UsersService {
       },
       select: { id: true, email: true },
     });
+
+    return {
+      ...user,
+      email: decryptField(user.email),
+    };
   }
 
   async deleteUser(id: string) {

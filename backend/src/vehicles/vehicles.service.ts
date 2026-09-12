@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -9,25 +10,60 @@ import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { Prisma, Role } from '@prisma/client';
 import { UpdateMileageDto } from './dto/update-mileage.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
-import { encryptField, decryptField } from 'src/core/utils/crypto.util';
+import {
+  encryptField,
+  decryptField,
+  hashForUniqueness,
+} from 'src/core/utils/crypto.util';
 
 @Injectable()
 export class VehiclesService {
   constructor(private readonly prismaService: PrismaService) {}
 
   async create(dto: CreateVehicleDto) {
-    const encryptedLicensePlate = encryptField(dto.licensePlate);
+    const normalizedPlate = dto.licensePlate.trim().toUpperCase();
+    const normalizedVin = dto.vin.trim().toUpperCase();
+
+    const plateHash = hashForUniqueness(normalizedPlate);
+    const vinHash = hashForUniqueness(normalizedVin);
+
+    const existingPlate = await this.prismaService.vehicle.findFirst({
+      where: { licensePlateHash: plateHash },
+    });
+    if (existingPlate) {
+      throw new ConflictException(
+        'Транспортное средство с таким гос. номером уже существует',
+      );
+    }
+
+    const existingVin = await this.prismaService.vehicle.findFirst({
+      where: { vinHash },
+    });
+    if (existingVin) {
+      throw new ConflictException(
+        'Транспортное средство с таким VIN уже существует',
+      );
+    }
+
+    const encryptedLicensePlate = encryptField(normalizedPlate);
+    const encryptedVin = encryptField(normalizedVin);
 
     const vehicle = await this.prismaService.vehicle.create({
       data: {
         ...dto,
-        licensePlate: encryptedLicensePlate
+        licensePlate: encryptedLicensePlate,
+        licensePlateHash: plateHash,
+        vin: encryptedVin,
+        vinHash: vinHash,
       },
     });
 
     return {
       ...vehicle,
-      licensePlate: dto.licensePlate.toUpperCase(),
+      licensePlate: normalizedPlate,
+      vin: normalizedVin,
+      licensePlateHash: undefined,
+      vinHash: undefined,
     };
   }
 
@@ -52,7 +88,6 @@ export class VehiclesService {
             OR: [
               { brand: { contains: search, mode: 'insensitive' } },
               { model: { contains: search, mode: 'insensitive' } },
-              { vin: { contains: search, mode: 'insensitive' } },
             ],
           }
         : {}),
@@ -61,13 +96,14 @@ export class VehiclesService {
     const [data, total] = await Promise.all([
       this.prismaService.vehicle.findMany({
         where,
-        skip,
-        take: limit,
+        skip: 0,
+        take: 500,
         include: {
           owner: {
             select: {
               fullName: true,
               email: true,
+              id: true,
             },
           },
         },
@@ -76,18 +112,46 @@ export class VehiclesService {
       this.prismaService.vehicle.count({ where }),
     ]);
 
-    const decryptedData = data.map((vehicle) => ({
-      ...vehicle,
-      licensePlate: decryptField(vehicle.licensePlate)
-    }))
+    let decryptedData = data.map((vehicle) => {
+      const decryptedPlate = decryptField(vehicle.licensePlate);
+      const decryptedVin = decryptField(vehicle.vin);
+      return {
+        ...vehicle,
+        licensePlate: decryptedPlate,
+        vin: decryptedVin,
+        licensePlateHash: undefined,
+        vinHash: undefined,
+        owner: vehicle.owner
+          ? {
+              ...vehicle.owner,
+              fullName: decryptField(vehicle.owner.fullName),
+              email: decryptField(vehicle.owner.email),
+            }
+          : undefined,
+      };
+    });
+
+    if (search) {
+      const searchLower = search.trim().toLowerCase();
+      decryptedData = decryptedData.filter(
+        (v) =>
+          v.licensePlate.toLowerCase().includes(searchLower) ||
+          v.vin.toLowerCase().includes(searchLower) ||
+          v.brand.toLowerCase().includes(searchLower) ||
+          v.model.toLowerCase().includes(searchLower),
+      );
+    }
+
+    const filteredTotal = decryptedData.length;
+    const paginatedData = decryptedData.slice(skip, skip + limit);
 
     return {
-      data: decryptedData,
+      data: paginatedData,
       meta: {
-        total,
+        total: search ? filteredTotal : total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit),
+        totalPages: Math.ceil((search ? filteredTotal : total) / limit),
       },
     };
   }
@@ -95,7 +159,11 @@ export class VehiclesService {
   async findOne(id: string, user: { id: string; role: Role }) {
     const vehicle = await this.prismaService.vehicle.findUnique({
       where: { id },
-      include: { owner: { select: { fullName: true } } },
+      include: {
+        owner: {
+          select: { fullName: true, email: true, id: true },
+        },
+      },
     });
 
     if (!vehicle)
@@ -118,7 +186,24 @@ export class VehiclesService {
       orderBy: { completedAt: 'desc' },
     });
 
-    return { ...vehicle, tasks, licensePlate: decryptField(vehicle.licensePlate) };
+    const decryptedPlate = decryptField(vehicle.licensePlate);
+    const decryptedVin = decryptField(vehicle.vin);
+
+    return {
+      ...vehicle,
+      tasks,
+      licensePlate: decryptedPlate,
+      vin: decryptedVin,
+      licensePlateHash: undefined,
+      vinHash: undefined,
+      owner: vehicle.owner
+        ? {
+            ...vehicle.owner,
+            fullName: decryptField(vehicle.owner.fullName),
+            email: decryptField(vehicle.owner.email),
+          }
+        : undefined,
+    };
   }
 
   async update(id: string, dto: UpdateVehicleDto) {
@@ -128,10 +213,81 @@ export class VehiclesService {
     if (!vehicle)
       throw new NotFoundException('Транспортное средство не найдено');
 
-    return this.prismaService.vehicle.update({
+    const updateData: Prisma.VehicleUpdateInput = {};
+
+    if (dto.licensePlate !== undefined) {
+      const normalizedPlate = dto.licensePlate.trim().toUpperCase();
+      const plateHash = hashForUniqueness(normalizedPlate);
+
+      const existingPlate = await this.prismaService.vehicle.findFirst({
+        where: {
+          licensePlateHash: plateHash,
+          NOT: { id },
+        },
+      });
+      if (existingPlate) {
+        throw new ConflictException(
+          'Транспортное средство с таким гос. номером уже существует',
+        );
+      }
+
+      updateData.licensePlate = encryptField(normalizedPlate);
+      updateData.licensePlateHash = plateHash;
+    }
+
+    if (dto.vin !== undefined) {
+      const normalizedVin = dto.vin.trim().toUpperCase();
+      const vinHash = hashForUniqueness(normalizedVin);
+
+      const existingVin = await this.prismaService.vehicle.findFirst({
+        where: {
+          vinHash,
+          NOT: { id },
+        },
+      });
+      if (existingVin) {
+        throw new ConflictException(
+          'Транспортное средство с таким VIN уже существует',
+        );
+      }
+
+      updateData.vin = encryptField(normalizedVin);
+      updateData.vinHash = vinHash;
+    }
+
+    if (dto.brand !== undefined) updateData.brand = dto.brand;
+    if (dto.model !== undefined) updateData.model = dto.model;
+    if (dto.year !== undefined) updateData.year = dto.year;
+    if (dto.currentMileage !== undefined)
+      updateData.currentMileage = dto.currentMileage;
+    if (dto.ownerId !== undefined) {
+      (updateData as any).ownerId = dto.ownerId;
+    }
+
+    const updated = await this.prismaService.vehicle.update({
       where: { id },
-      data: dto,
+      data: updateData,
+      include: {
+        owner: {
+          select: { fullName: true, email: true, id: true },
+        },
+      },
     });
+
+    return {
+      ...updated,
+      licensePlate: decryptField(updated.licensePlate),
+      vin: decryptField(updated.vin),
+      licensePlateHash: undefined,
+      vinHash: undefined,
+      owner: updated.owner
+        ? {
+            ...updated.owner,
+            fullName: decryptField(updated.owner.fullName),
+            email: decryptField(updated.owner.email),
+          }
+        : undefined,
+    };
   }
 
   async updateMileage(
@@ -147,10 +303,18 @@ export class VehiclesService {
       );
     }
 
-    return this.prismaService.vehicle.update({
+    const updated = await this.prismaService.vehicle.update({
       where: { id },
       data: { currentMileage: dto.mileage },
     });
+
+    return {
+      ...updated,
+      licensePlate: decryptField(updated.licensePlate),
+      vin: decryptField(updated.vin),
+      licensePlateHash: undefined,
+      vinHash: undefined,
+    };
   }
 
   async remove(id: string) {
@@ -160,10 +324,18 @@ export class VehiclesService {
     if (!vehicle)
       throw new NotFoundException('Транспортное средство не найдено');
 
-    return this.prismaService.vehicle.update({
+    const updated = await this.prismaService.vehicle.update({
       where: { id },
       data: { isActive: false },
     });
+
+    return {
+      ...updated,
+      licensePlate: decryptField(updated.licensePlate),
+      vin: decryptField(updated.vin),
+      licensePlateHash: undefined,
+      vinHash: undefined,
+    };
   }
 
   async restore(id: string) {
@@ -173,9 +345,17 @@ export class VehiclesService {
     if (!vehicle)
       throw new NotFoundException('Транспортное средство не найдено');
 
-    return this.prismaService.vehicle.update({
+    const updated = await this.prismaService.vehicle.update({
       where: { id },
       data: { isActive: true },
     });
+
+    return {
+      ...updated,
+      licensePlate: decryptField(updated.licensePlate),
+      vin: decryptField(updated.vin),
+      licensePlateHash: undefined,
+      vinHash: undefined,
+    };
   }
 }

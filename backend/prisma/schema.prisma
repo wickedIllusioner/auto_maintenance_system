@@ -8,9 +8,11 @@ datasource db {
 
 model User {
   id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
+  email        String   @map("email")
+  emailHash    String   @unique @map("email_hash")
   passwordHash String   @map("password_hash")
   fullName     String   @map("full_name")
+
   role         Role     @default(OPERATOR)
 
   isActive Boolean @default(false) @map("is_active")
@@ -29,11 +31,13 @@ model User {
 
 model Vehicle {
   id             String   @id @default(uuid()) @db.Uuid
-  licensePlate   String   @unique @map("license_plate")
+  licensePlate   String   @map("license_plate")
+  licensePlateHash String @unique @map("license_plate_hash")
   brand          String
   model          String
   year           Int?
-  vin            String  @unique
+  vin            String  @map("vin")
+  vinHash        String  @unique @map("vin_hash")
   currentMileage Int      @default(0) @map("current_mileage")
   isActive       Boolean  @default(true) @map("is_active")
   createdAt      DateTime @default(now()) @map("created_at")
@@ -129,15 +133,15 @@ model TaskLog {
 }
 
 enum Role {
-  ADMIN // Полный доступ
-  MANAGER // Управление автопарком, отчеты
-  OPERATOR // Создание ТО, выполнение работ
-  DRIVER // Только просмотр своего ТС
+  ADMIN
+  MANAGER
+  OPERATOR
+  DRIVER
 }
 
 enum IntervalType {
-  MILEAGE // По пробегу
-  TIME // По времени
+  MILEAGE
+  TIME
 }
 
 enum Priority {
@@ -148,11 +152,11 @@ enum Priority {
 }
 
 enum TaskStatus {
-  PENDING // Ожидает выполнения
-  OVERDUE // Просрочено
-  IN_PROGRESS // В работе
-  COMPLETED // Выполнено
-  CANCELLED // Отменено
+  PENDING
+  OVERDUE
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
 }
 
 enum WorkOrderStatus {
