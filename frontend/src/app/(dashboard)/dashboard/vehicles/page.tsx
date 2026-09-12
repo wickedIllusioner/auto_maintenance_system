@@ -9,7 +9,7 @@ import {
   FileText,
   Pencil,
   Trash2,
-  ShieldCheck,
+  RotateCcw,
   Eye,
   EyeOff,
   ChevronLeft,
@@ -84,6 +84,18 @@ export default function VehiclesPage() {
       fetchVehicles();
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Ошибка при списании ТС');
+    } finally {
+      setActiveMenuId(null);
+    }
+  };
+
+  const handleRestore = async (id: string) => {
+    try {
+      await VehicleService.restore(id);
+      toast.success('Транспортное средство восстановлено');
+      fetchVehicles();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Ошибка при восстановлении ТС');
     } finally {
       setActiveMenuId(null);
     }
@@ -235,13 +247,24 @@ export default function VehiclesPage() {
                                   <Pencil className="h-3.5 w-3.5" />
                                   Изменить
                                 </button>
-                                <button
-                                  onClick={() => handleRemove(car.id)}
-                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                  Списать
-                                </button>
+
+                                {car.isActive ? (
+                                  <button
+                                    onClick={() => handleRemove(car.id)}
+                                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    Списать
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleRestore(car.id)}
+                                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50"
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    Восстановить
+                                  </button>
+                                )}
                               </>
                             )}
                           </div>
