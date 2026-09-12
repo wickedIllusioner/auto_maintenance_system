@@ -9,15 +9,26 @@ import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { Prisma, Role } from '@prisma/client';
 import { UpdateMileageDto } from './dto/update-mileage.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
+import { encryptField, decryptField } from 'src/core/utils/crypto.util';
 
 @Injectable()
 export class VehiclesService {
   constructor(private readonly prismaService: PrismaService) {}
 
   async create(dto: CreateVehicleDto) {
-    return this.prismaService.vehicle.create({
-      data: dto,
+    const encryptedLicensePlate = encryptField(dto.licensePlate);
+
+    const vehicle = await this.prismaService.vehicle.create({
+      data: {
+        ...dto,
+        licensePlate: encryptedLicensePlate
+      },
     });
+
+    return {
+      ...vehicle,
+      licensePlate: dto.licensePlate.toUpperCase(),
+    };
   }
 
   async findAll(
@@ -41,7 +52,6 @@ export class VehiclesService {
             OR: [
               { brand: { contains: search, mode: 'insensitive' } },
               { model: { contains: search, mode: 'insensitive' } },
-              { licensePlate: { contains: search, mode: 'insensitive' } },
               { vin: { contains: search, mode: 'insensitive' } },
             ],
           }
@@ -66,8 +76,13 @@ export class VehiclesService {
       this.prismaService.vehicle.count({ where }),
     ]);
 
+    const decryptedData = data.map((vehicle) => ({
+      ...vehicle,
+      licensePlate: decryptField(vehicle.licensePlate)
+    }))
+
     return {
-      data,
+      data: decryptedData,
       meta: {
         total,
         page,
@@ -103,7 +118,7 @@ export class VehiclesService {
       orderBy: { completedAt: 'desc' },
     });
 
-    return { ...vehicle, tasks };
+    return { ...vehicle, tasks, licensePlate: decryptField(vehicle.licensePlate) };
   }
 
   async update(id: string, dto: UpdateVehicleDto) {

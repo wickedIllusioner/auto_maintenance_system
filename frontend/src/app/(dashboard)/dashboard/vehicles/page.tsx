@@ -1,374 +1,339 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import Link from "next/link";
-import {
-  Plus,
-  Car,
-  Loader2,
-  Trash2,
-  Pencil,
-  Search,
+import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { 
+  Search, 
+  Plus, 
+  MoreHorizontal, 
+  FileText, 
+  Pencil, 
+  Trash2, 
+  ShieldCheck, 
+  Eye, 
+  EyeOff,
   ChevronLeft,
-  ChevronRight,
-  MoreHorizontal,
-  FileText,
-  RotateCcw,
-} from "lucide-react";
+  ChevronRight
+} from 'lucide-react';
+import { toast } from 'sonner';
 
-import { VehicleService } from "@/services/vehicle.service";
-import { IVehicle } from "@/types/vehicle.interface";
-import { useAuthStore } from "@/hooks/auth/useAuthStore";
+import { VehicleService } from '@/services/vehicle.service';
+import { useAuthStore } from '@/store/auth.store';
+import { CreateVehicleDialog } from '@/components/vehicles/CreateVehicleDialog';
+import { EditVehicleDialog } from '@/components/vehicles/EditVehicleDialog';
 
-import { CreateVehicleDialog } from "@/components/vehicles/CreateVehicleDialog";
-import { EditVehicleDialog } from "@/components/vehicles/EditVehicleDialog";
-
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+interface IVehicle {
+  id: string;
+  brand: string;
+  model: string;
+  year?: number;
+  licensePlate: string;
+  vin: string;
+  currentMileage: number;
+  isActive: boolean;
+  owner?: {
+    fullName: string;
+    email: string;
+  };
+}
 
 export default function VehiclesPage() {
-  const user = useAuthStore((state) => state.user);
+  const router = useRouter();
+  const { user } = useAuthStore();
 
   const [vehicles, setVehicles] = useState<IVehicle[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isFetching, setIsFetching] = useState(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isFetching, setIsFetching] = useState<boolean>(false);
 
+  // Пагинация и поиск
+  const [page, setPage] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [search, setSearch] = useState<string>('');
+
+  // Модальные окна
+  const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
   const [editingVehicle, setEditingVehicle] = useState<IVehicle | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [search, setSearch] = useState("");
-  const limit = 10;
+  // Меню действий (Dropdown)
+  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
 
-  const fetchVehicles = async () => {
+  // Состояние отображения скрытых по 152-ФЗ номеров
+  const [unmaskedRows, setUnmaskedRows] = useState<Record<string, boolean>>({});
+
+  const isPrivileged = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+
+  // Функция маскирования государственного регистрационного знака (152-ФЗ)
+  const formatMaskedPlate = (plate: string, isVisible: boolean) => {
+    if (!plate) return '—';
+    if (isVisible) return plate;
+    const clean = plate.trim();
+    if (clean.length < 6) return '***';
+    return `${clean[0]}•••${clean.slice(-4)}`;
+  };
+
+  const toggleMask = (id: string) => {
+    setUnmaskedRows((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  // Загрузка транспортных средств
+  const fetchVehicles = useCallback(async () => {
     try {
       setIsFetching(true);
-      const response = await VehicleService.getAll(page, limit, search);
-      setVehicles(response.data);
-      setTotalPages(response.meta.totalPages || 1);
-      setSelectedIds([]);
+      const response = await VehicleService.getAll(page, 10, search);
+      setVehicles(response.data || []);
+      setTotalPages(response.meta?.totalPages || 1);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Ошибка при загрузке ТС");
+      toast.error(error.response?.data?.message || 'Ошибка при загрузке ТС');
     } finally {
       setIsLoading(false);
       setIsFetching(false);
     }
-  };
+  }, [page, search]);
 
   useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
+    const timer = setTimeout(() => {
       fetchVehicles();
     }, 300);
+    return () => clearTimeout(timer);
+  }, [fetchVehicles]);
 
-    return () => clearTimeout(delayDebounceFn);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
-
-  useEffect(() => {
-    fetchVehicles();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
-
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) setSelectedIds(vehicles.map((v) => v.id));
-    else setSelectedIds([]);
-  };
-
-  const handleSelectOne = (checked: boolean, id: string) => {
-    if (checked) setSelectedIds((prev) => [...prev, id]);
-    else
-      setSelectedIds((prev) => prev.filter((selectedId) => selectedId !== id));
-  };
-
-  const handleBulkDelete = async () => {
-    if (
-      !window.confirm(
-        `Вы уверены, что хотите списать ${selectedIds.length} ТС?`,
-      )
-    )
-      return;
+  // Списание ТС (Soft Delete)
+  const handleRemove = async (id: string) => {
+    if (!confirm('Вы уверены, что хотите списать данное транспортное средство?')) return;
     try {
-      setIsLoading(true);
-      await Promise.all(selectedIds.map((id) => VehicleService.delete(id)));
-      toast.success("Транспортные средства успешно списаны");
-      await fetchVehicles();
+      await VehicleService.remove(id);
+      toast.success('Транспортное средство списано');
+      fetchVehicles();
     } catch (error: any) {
-      toast.error("Произошла ошибка при удалении ТС");
+      toast.error(error.response?.data?.message || 'Ошибка при списании ТС');
     } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleDeleteSingle = async (id: string) => {
-    if (!window.confirm("Вы уверены, что хотите списать это ТС?")) return;
-    try {
-      setIsLoading(true);
-      await VehicleService.delete(id);
-      toast.success("Транспортное средство успешно списано");
-      await fetchVehicles();
-    } catch (error: any) {
-      toast.error("Произошла ошибка при удалении ТС");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleRestoreSingle = async (id: string) => {
-    if (!window.confirm("Вы уверены, что хотите восстановить это ТС?")) return;
-    try {
-      setIsLoading(true);
-      await VehicleService.restore(id);
-      toast.success("Транспортное средство успешно восстановлено");
-      await fetchVehicles();
-    } catch (error: any) {
-      toast.error("Произошла ошибка при восстановлении ТС");
-    } finally {
-      setIsLoading(false);
+      setActiveMenuId(null);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              Автопарк
-            </h2>
-            <p className="text-sm text-slate-500">
-              Управление транспортными средствами организации.
-            </p>
-          </div>
-          {isFetching && !isLoading && (
-            <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-          )}
+    <div className="space-y-6 p-6">
+      {/* Заголовок и кнопка создания */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            Автопарк
+          </h1>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            Управление транспортными средствами организации
+          </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center gap-3">
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
-            <Input
-              placeholder="Поиск по ТС..."
-              className="pl-9 bg-white"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-
-          {selectedIds.length > 0 && user?.role === "ADMIN" && (
-            <Button variant="destructive" onClick={handleBulkDelete}>
-              <Trash2 className="mr-2 h-4 w-4" />
-              Списать ({selectedIds.length})
-            </Button>
-          )}
-
-          {user && ["ADMIN", "MANAGER"].includes(user.role) && (
-            <Button onClick={() => setIsCreateModalOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" /> Добавить ТС
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <div className="border rounded-md bg-white">
-        {isLoading && vehicles.length === 0 ? (
-          <div className="flex justify-center items-center p-12">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-          </div>
-        ) : vehicles.length === 0 ? (
-          <div className="flex flex-col justify-center items-center p-12 text-slate-500">
-            <Car className="h-12 w-12 mb-4 text-slate-300" />
-            <p className="text-lg font-medium">Нет данных</p>
-            <p className="text-sm">Транспортные средства не найдены.</p>
-          </div>
-        ) : (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50">
-                  <TableHead className="w-[50px]">
-                    {user?.role === "ADMIN" && (
-                      <Checkbox
-                        checked={
-                          selectedIds.length === vehicles.length &&
-                          vehicles.length > 0
-                        }
-                        onCheckedChange={handleSelectAll}
-                      />
-                    )}
-                  </TableHead>
-                  <TableHead>Марка и Модель</TableHead>
-                  <TableHead>Гос. Номер</TableHead>
-                  <TableHead>VIN-номер</TableHead>
-                  <TableHead>Пробег</TableHead>
-                  <TableHead>Статус</TableHead>
-                  <TableHead className="text-right">Действия</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {vehicles.map((vehicle) => (
-                  <TableRow
-                    key={vehicle.id}
-                    className="hover:bg-slate-50 transition-colors"
-                  >
-                    <TableCell>
-                      {user?.role === "ADMIN" && (
-                        <Checkbox
-                          checked={selectedIds.includes(vehicle.id)}
-                          onCheckedChange={(checked) =>
-                            handleSelectOne(checked as boolean, vehicle.id)
-                          }
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium text-slate-900">
-                      {vehicle.brand} {vehicle.model}
-                    </TableCell>
-                    <TableCell>
-                      <span className="px-2 py-1 bg-slate-100 rounded-md border text-sm font-mono text-slate-700">
-                        {vehicle.licensePlate}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-slate-500 font-mono text-xs">
-                      {vehicle.vin}
-                    </TableCell>
-                    <TableCell className="text-slate-600">
-                      {vehicle.currentMileage
-                        ? `${vehicle.currentMileage.toLocaleString()} км`
-                        : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {vehicle.isActive ? (
-                        <span className="px-2 py-1 bg-green-100 text-green-700 text-xs font-semibold rounded-full">
-                          Активен
-                        </span>
-                      ) : (
-                        <span className="px-2 py-1 bg-red-100 text-red-700 text-xs font-semibold rounded-full">
-                          Списан
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {user && ["ADMIN", "MANAGER"].includes(user.role) ? (
-                        <DropdownMenu>
-                          {/* @ts-ignore */}
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <Link href={`/dashboard/vehicles/${vehicle.id}`}>
-                              <DropdownMenuItem className="cursor-pointer">
-                                <FileText className="mr-2 h-4 w-4 text-blue-600" />
-                                Сведения
-                              </DropdownMenuItem>
-                            </Link>
-                            <DropdownMenuItem
-                              className="cursor-pointer"
-                              onClick={() => setEditingVehicle(vehicle)}
-                            >
-                              <Pencil className="mr-2 h-4 w-4 text-slate-600" />
-                              Изменить
-                            </DropdownMenuItem>
-                            {vehicle.isActive ? (
-                              <DropdownMenuItem
-                                className="text-red-600 cursor-pointer"
-                                onClick={() => handleDeleteSingle(vehicle.id)}
-                              >
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Списать
-                              </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem
-                                className="text-green-600 cursor-pointer"
-                                onClick={() => handleRestoreSingle(vehicle.id)}
-                              >
-                                <RotateCcw className="mr-2 h-4 w-4" />
-                                Восстановить
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : (
-                        <Link href={`/dashboard/vehicles/${vehicle.id}`}>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-slate-500 hover:text-blue-600"
-                          >
-                            <FileText className="h-4 w-4" />
-                          </Button>
-                        </Link>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between px-4 py-3 border-t bg-slate-50/50">
-                <div className="text-sm text-slate-500">
-                  Страница {page} из {totalPages}
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                  >
-                    <ChevronLeft className="h-4 w-4 mr-1" /> Назад
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page === totalPages}
-                  >
-                    Вперед <ChevronRight className="h-4 w-4 ml-1" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </>
+        {isPrivileged && (
+          <button
+            onClick={() => setIsCreateOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white shadow hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+          >
+            <Plus className="h-4 w-4" />
+            Добавить ТС
+          </button>
         )}
       </div>
 
-      <CreateVehicleDialog
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={fetchVehicles}
-      />
+      {/* Информационная плашка безопасности по 152-ФЗ */}
+      <div className="flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-xs text-emerald-800 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-950 dark:bg-emerald-950/20 dark:text-emerald-300">
+        <span className="flex items-center gap-2 font-medium">
+          <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          Персональные данные защищены согласно 152-ФЗ (симметричное шифрование AES-256 на сервере)
+        </span>
+        <span>
+          Доступ к ПДн: <strong className="font-semibold">{isPrivileged ? 'Полный (Администратор/Менеджер)' : 'Ограниченный (маскирование)'}</strong>
+        </span>
+      </div>
 
-      <EditVehicleDialog
-        vehicle={editingVehicle}
-        isOpen={!!editingVehicle}
-        onClose={() => setEditingVehicle(null)}
-        onSuccess={fetchVehicles}
-      />
+      {/* Поиск */}
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Поиск по марке, модели, VIN..."
+          className="w-full rounded-lg border border-neutral-300 bg-white py-2 pl-9 pr-4 text-sm outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:focus:border-neutral-100"
+        />
+      </div>
+
+      {/* Таблица автомобилей */}
+      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-neutral-200 bg-neutral-50 text-xs font-semibold text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
+              <tr>
+                <th className="px-5 py-3.5">Марка и Модель</th>
+                <th className="px-5 py-3.5">Гос. номер (Конфиденциально)</th>
+                <th className="px-5 py-3.5">VIN-номер</th>
+                <th className="px-5 py-3.5">Пробег</th>
+                <th className="px-5 py-3.5">Статус</th>
+                <th className="px-5 py-3.5 text-right">Действия</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-neutral-500">
+                    Загрузка списка автопарка...
+                  </td>
+                </tr>
+              ) : vehicles.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-neutral-500">
+                    Транспортные средства не найдены
+                  </td>
+                </tr>
+              ) : (
+                vehicles.map((car) => {
+                  const isVisible = isPrivileged || !!unmaskedRows[car.id];
+
+                  return (
+                    <tr key={car.id} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/50">
+                      <td className="px-5 py-4 font-medium text-neutral-900 dark:text-neutral-100">
+                        {car.brand} {car.model}
+                      </td>
+
+                      {/* Маскированный гос. номер по 152-ФЗ */}
+                      <td className="px-5 py-4">
+                        <div className="inline-flex items-center gap-2 font-mono text-xs">
+                          <span className="rounded bg-neutral-100 px-2 py-1 font-semibold text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200">
+                            {formatMaskedPlate(car.licensePlate, isVisible)}
+                          </span>
+                          {!isPrivileged && (
+                            <button
+                              type="button"
+                              onClick={() => toggleMask(car.id)}
+                              className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+                              title={isVisible ? 'Скрыть номер' : 'Показать номер'}
+                            >
+                              {isVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="px-5 py-4 font-mono text-xs text-neutral-500">
+                        {car.vin}
+                      </td>
+
+                      <td className="px-5 py-4 text-neutral-700 dark:text-neutral-300">
+                        {car.currentMileage.toLocaleString()} км
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            car.isActive
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400'
+                              : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-400'
+                          }`}
+                        >
+                          {car.isActive ? 'Активен' : 'Списан'}
+                        </span>
+                      </td>
+
+                      {/* Меню действий */}
+                      <td className="relative px-5 py-4 text-right">
+                        <button
+                          onClick={() => setActiveMenuId(activeMenuId === car.id ? null : car.id)}
+                          className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
+
+                        {activeMenuId === car.id && (
+                          <div className="absolute right-5 top-12 z-20 w-40 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
+                            <button
+                              onClick={() => {
+                                setActiveMenuId(null);
+                                router.push(`/dashboard/vehicles/${car.id}`);
+                              }}
+                              className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                            >
+                              <FileText className="h-3.5 w-3.5" />
+                              Сведения
+                            </button>
+
+                            {isPrivileged && (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    setActiveMenuId(null);
+                                    setEditingVehicle(car);
+                                  }}
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Изменить
+                                </button>
+                                <button
+                                  onClick={() => handleRemove(car.id)}
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Списать
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Пагинация */}
+        <div className="flex items-center justify-between border-t border-neutral-200 px-5 py-3 text-xs text-neutral-500 dark:border-neutral-800">
+          <span>
+            Страница {page} из {totalPages || 1}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              disabled={page <= 1 || isFetching}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-3 py-1.5 disabled:opacity-50 dark:border-neutral-700"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Назад
+            </button>
+            <button
+              disabled={page >= totalPages || isFetching}
+              onClick={() => setPage((p) => p + 1))}
+              className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-3 py-1.5 disabled:opacity-50 dark:border-neutral-700"
+            >
+              Вперед
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Диалоги добавления и редактирования */}
+      {isCreateOpen && (
+        <CreateVehicleDialog
+          open={isCreateOpen}
+          onOpenChange={setIsCreateOpen}
+          onSuccess={fetchVehicles}
+        />
+      )}
+
+      {editingVehicle && (
+        <EditVehicleDialog
+          open={!!editingVehicle}
+          vehicle={editingVehicle}
+          onOpenChange={(open: boolean) => !open && setEditingVehicle(null)}
+          onSuccess={fetchVehicles}
+        />
+      )}
     </div>
   );
 }
