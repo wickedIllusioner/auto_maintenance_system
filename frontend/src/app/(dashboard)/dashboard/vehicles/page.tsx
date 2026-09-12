@@ -39,7 +39,7 @@ interface IVehicle {
 
 export default function VehiclesPage() {
   const router = useRouter();
-  const { user } = useAuthStore((state) => state.user);
+  const user = useAuthStore((state) => state.user);
 
   const [vehicles, setVehicles] = useState<IVehicle[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
