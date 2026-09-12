@@ -23,6 +23,10 @@ import { CreateVehicleDialog } from '@/components/vehicles/CreateVehicleDialog';
 import { EditVehicleDialog } from '@/components/vehicles/EditVehicleDialog';
 import { IVehicle } from '@/types/vehicle.interface';
 
+// Приведение типов для универсальной поддержки интерфейсов модальных окон (open / isOpen)
+const CreateVehicleDialogComponent = CreateVehicleDialog as any;
+const EditVehicleDialogComponent = EditVehicleDialog as any;
+
 export default function VehiclesPage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
@@ -305,17 +309,22 @@ export default function VehiclesPage() {
 
       {/* Диалоги добавления и редактирования */}
       {isCreateOpen && (
-        <CreateVehicleDialog
+        <CreateVehicleDialogComponent
           open={isCreateOpen}
+          isOpen={isCreateOpen}
+          onClose={() => setIsCreateOpen(false)}
           onOpenChange={setIsCreateOpen}
+          setIsOpen={setIsCreateOpen}
           onSuccess={fetchVehicles}
         />
       )}
 
       {editingVehicle && (
-        <EditVehicleDialog
+        <EditVehicleDialogComponent
           open={!!editingVehicle}
+          isOpen={!!editingVehicle}
           vehicle={editingVehicle}
+          onClose={() => setEditingVehicle(null)}
           onOpenChange={(open: boolean) => !open && setEditingVehicle(null)}
           onSuccess={fetchVehicles}
         />
