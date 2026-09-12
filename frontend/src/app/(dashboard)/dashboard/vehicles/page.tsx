@@ -18,7 +18,7 @@ import {
 import { toast } from 'sonner';
 
 import { VehicleService } from '@/services/vehicle.service';
-import { useAuthStore } from '@/store/auth.store';
+import { useAuthStore } from "@/hooks/auth/useAuthStore";
 import { CreateVehicleDialog } from '@/components/vehicles/CreateVehicleDialog';
 import { EditVehicleDialog } from '@/components/vehicles/EditVehicleDialog';
 
@@ -39,7 +39,7 @@ interface IVehicle {
 
 export default function VehiclesPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user } = useAuthStore((state) => state.user);
 
   const [vehicles, setVehicles] = useState<IVehicle[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
