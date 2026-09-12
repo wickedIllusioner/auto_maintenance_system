@@ -15,10 +15,14 @@ import {
   decryptField,
   hashForUniqueness,
 } from 'src/core/utils/crypto.util';
+import { MailService } from 'src/mail/mail.service';
 
 @Injectable()
 export class VehiclesService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async create(dto: CreateVehicleDto) {
     const normalizedPlate = dto.licensePlate.trim().toUpperCase();

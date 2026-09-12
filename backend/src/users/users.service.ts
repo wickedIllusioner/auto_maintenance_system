@@ -14,10 +14,14 @@ import {
   decryptField,
   hashForUniqueness,
 } from 'src/core/utils/crypto.util';
+import { MailService } from 'src/mail/mail.service';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async createUser(dto: CreateUserDto) {
     const normalizedEmail = dto.email.trim().toLowerCase();
