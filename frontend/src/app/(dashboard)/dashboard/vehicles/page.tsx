@@ -307,7 +307,7 @@ export default function VehiclesPage() {
             </button>
             <button
               disabled={page >= totalPages || isFetching}
-              onClick={() => setPage((p) => p + 1))}
+              onClick={() => setPage((p) => p + 1)}
               className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-3 py-1.5 disabled:opacity-50 dark:border-neutral-700"
             >
               Вперед
