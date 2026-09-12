@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreatePlanDto } from './dto/create-plan.dto';
 import { TaskStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { decryptField, maskLicensePlate } from 'src/core/utils/crypto.util';
 
 @Injectable()
 export class MaintenanceService {
@@ -66,8 +67,20 @@ export class MaintenanceService {
       this.prismaService.maintenancePlan.count({ where }),
     ]);
 
+    const formattedData = data.map((plan) => ({
+      ...plan,
+      vehicle: plan.vehicle
+        ? {
+            ...plan.vehicle,
+            licensePlate: maskLicensePlate(
+              decryptField(plan.vehicle.licensePlate),
+            ),
+          }
+        : null,
+    }));
+
     return {
-      data,
+      data: formattedData,
       meta: {
         total,
         page,

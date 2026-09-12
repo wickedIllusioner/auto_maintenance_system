@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { decryptField } from 'src/core/utils/crypto.util';
 
 @Injectable()
 export class AuditService {
@@ -59,8 +60,36 @@ export class AuditService {
       this.prismaService.taskLog.count({ where }),
     ]);
 
+    const formattedData = data.map((log) => ({
+      ...log,
+      changedBy: log.changedBy
+        ? {
+            fullName: decryptField(log.changedBy.fullName),
+            email: decryptField(log.changedBy.email),
+          }
+        : null,
+      task: log.task
+        ? {
+            ...log.task,
+            plan: log.task.plan
+              ? {
+                  ...log.task.plan,
+                  vehicle: log.task.plan.vehicle
+                    ? {
+                        ...log.task.plan.vehicle,
+                        licensePlate: maskLicensePlate(
+                          decryptField(log.task.plan.vehicle.licensePlate),
+                        ),
+                      }
+                    : null,
+                }
+              : null,
+          }
+        : null,
+    }));
+
     return {
-      data,
+      data: formattedData,
       meta: {
         total,
         page,

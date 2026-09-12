@@ -154,7 +154,7 @@ export default function VehiclesPage() {
                 </tr>
               ) : (
                 vehicles.map((car) => {
-                  const isVisible = isPrivileged || !!unmaskedRows[car.id];
+                  const isVisible = !!unmaskedRows[car.id];
 
                   return (
                     <tr key={car.id} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-900/50">

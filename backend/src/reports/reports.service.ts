@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { DateRangeDto } from './dto/date-range.dto';
 import { TaskStatus } from '@prisma/client';
+import { decryptField, maskLicensePlate } from 'src/core/utils/crypto.util';
 
 @Injectable()
 export class ReportsService {
@@ -59,7 +60,7 @@ export class ReportsService {
       if (!vehicleMap.has(v.id)) {
         vehicleMap.set(v.id, {
           vehicleId: v.id,
-          licensePlate: v.licensePlate,
+          licensePlate: maskLicensePlate(decryptField(v.licensePlate)),
           overdueCount: 0,
         });
       }
