@@ -11,11 +11,14 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 import { AuditService } from "@/services/audit.service";
 import { IAuditLog, AuditAction } from "@/types/audit.interface";
 import { useAuthStore } from "@/hooks/auth/useAuthStore";
+import { formatMaskedEmail } from "@/utils/mask.util";
 
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -74,6 +77,12 @@ export default function AuditPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const limit = 15;
+
+  const [unmaskedEmails, setUnmaskedEmails] = useState<Record<string, boolean>>({});
+
+  const toggleMask = (id: string) => {
+    setUnmaskedEmails((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
@@ -177,55 +186,76 @@ export default function AuditPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {logs.map((log) => (
-                  <TableRow
-                    key={log.id}
-                    className="hover:bg-slate-50 transition-colors"
-                  >
-                    <TableCell className="whitespace-nowrap text-sm text-slate-600 font-mono">
-                      {formatDate(log.changedAt)}
-                    </TableCell>
+                {logs.map((log) => {
+                  const isVisible = !!unmaskedEmails[log.id];
+                  return (
+                    <TableRow
+                      key={log.id}
+                      className="hover:bg-slate-50 transition-colors"
+                    >
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600 font-mono">
+                        {formatDate(log.changedAt)}
+                      </TableCell>
 
-                    <TableCell>
-                      <div className="font-medium text-slate-900 text-sm">
-                        {log.changedBy?.fullName || "Система"}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        {log.changedBy?.email || "—"}
-                      </div>
-                    </TableCell>
+                      <TableCell>
+                        <div className="font-medium text-slate-900 text-sm">
+                          {log.changedBy?.fullName || "Система"}
+                        </div>
+                        {log.changedBy?.email ? (
+                          <div className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-500 mt-0.5">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5">
+                              {formatMaskedEmail(log.changedBy.email, isVisible)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => toggleMask(log.id)}
+                              className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                              title={isVisible ? "Скрыть email" : "Показать email"}
+                            >
+                              {isVisible ? (
+                                <EyeOff className="h-3 w-3" />
+                              ) : (
+                                <Eye className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="text-xs text-slate-500">—</div>
+                        )}
+                      </TableCell>
 
-                    <TableCell>
-                      {log.action ? (
-                        getActionBadge(log.action as AuditAction)
-                      ) : log.newStatus ? (
-                        <Badge className="bg-blue-100 text-blue-700 shadow-none border-none">
-                          СТАТУС: {log.newStatus}
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline">ОБНОВЛЕНИЕ</Badge>
-                      )}
-                    </TableCell>
+                      <TableCell>
+                        {log.action ? (
+                          getActionBadge(log.action as AuditAction)
+                        ) : log.newStatus ? (
+                          <Badge className="bg-blue-100 text-blue-700 shadow-none border-none">
+                            СТАТУС: {log.newStatus}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline">ОБНОВЛЕНИЕ</Badge>
+                        )}
+                      </TableCell>
 
-                    <TableCell className="text-sm font-medium text-slate-700">
-                      Задачи ТО (TaskLog)
-                    </TableCell>
+                      <TableCell className="text-sm font-medium text-slate-700">
+                        Задачи ТО (TaskLog)
+                      </TableCell>
 
-                    <TableCell className="text-sm text-slate-600 max-w-xs">
-                      {log.task ? (
-                        <span>
-                          Регламент: <b>{log.task.plan.name}</b> <br />
-                          ТС:{" "}
-                          <span className="font-mono text-xs">
-                            {log.task.plan.vehicle.licensePlate}
+                      <TableCell className="text-sm text-slate-600 max-w-xs">
+                        {log.task ? (
+                          <span>
+                            Регламент: <b>{log.task.plan.name}</b> <br />
+                            ТС:{" "}
+                            <span className="font-mono text-xs">
+                              {log.task.plan.vehicle.licensePlate}
+                            </span>
                           </span>
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
 
