@@ -21,21 +21,7 @@ import { VehicleService } from '@/services/vehicle.service';
 import { useAuthStore } from "@/hooks/auth/useAuthStore";
 import { CreateVehicleDialog } from '@/components/vehicles/CreateVehicleDialog';
 import { EditVehicleDialog } from '@/components/vehicles/EditVehicleDialog';
-
-interface IVehicle {
-  id: string;
-  brand: string;
-  model: string;
-  year?: number;
-  licensePlate: string;
-  vin: string;
-  currentMileage: number;
-  isActive: boolean;
-  owner?: {
-    fullName: string;
-    email: string;
-  };
-}
+import { IVehicle } from '@/types/vehicle.interface';
 
 export default function VehiclesPage() {
   const router = useRouter();
