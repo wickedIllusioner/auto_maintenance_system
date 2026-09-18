@@ -165,6 +165,7 @@ export class TasksService {
         data: {
           status: TaskStatus.COMPLETED,
           completedAt: new Date(),
+          workOrderId: workOrder.id,
         },
       });
 
